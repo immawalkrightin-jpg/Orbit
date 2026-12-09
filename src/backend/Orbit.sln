@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orbit.Contracts", "Orbit.Contracts\Orbit.Contracts.csproj", "{9DA31DCB-BCF8-487E-9A07-A2EAE907F322}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orbit.ControlPlane", "Orbit.ControlPlane\Orbit.ControlPlane.csproj", "{8347B972-406E-4294-8A27-F73E2BD116FD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orbit.Domain", "Orbit.Domain\Orbit.Domain.csproj", "{BFF04753-79A6-43E7-ACC8-9C3E58471A82}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orbit.Infrastructure", "Orbit.Infrastructure\Orbit.Infrastructure.csproj", "{964C28A0-EEF0-4497-A9F6-21948FE82218}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orbit.WorkerAgent", "Orbit.WorkerAgent\Orbit.WorkerAgent.csproj", "{5969B80B-A847-4836-9618-E4290D1027A0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orbit.UnitTests", "..\..\tests\Orbit.UnitTests\Orbit.UnitTests.csproj", "{657094B4-5BDE-403F-966E-00DB4BED8186}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9DA31DCB-BCF8-487E-9A07-A2EAE907F322}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9DA31DCB-BCF8-487E-9A07-A2EAE907F322}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9DA31DCB-BCF8-487E-9A07-A2EAE907F322}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9DA31DCB-BCF8-487E-9A07-A2EAE907F322}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8347B972-406E-4294-8A27-F73E2BD116FD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8347B972-406E-4294-8A27-F73E2BD116FD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8347B972-406E-4294-8A27-F73E2BD116FD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8347B972-406E-4294-8A27-F73E2BD116FD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BFF04753-79A6-43E7-ACC8-9C3E58471A82}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BFF04753-79A6-43E7-ACC8-9C3E58471A82}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BFF04753-79A6-43E7-ACC8-9C3E58471A82}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BFF04753-79A6-43E7-ACC8-9C3E58471A82}.Release|Any CPU.Build.0 = Release|Any CPU
+		{964C28A0-EEF0-4497-A9F6-21948FE82218}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{964C28A0-EEF0-4497-A9F6-21948FE82218}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{964C28A0-EEF0-4497-A9F6-21948FE82218}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{964C28A0-EEF0-4497-A9F6-21948FE82218}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5969B80B-A847-4836-9618-E4290D1027A0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5969B80B-A847-4836-9618-E4290D1027A0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5969B80B-A847-4836-9618-E4290D1027A0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5969B80B-A847-4836-9618-E4290D1027A0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{657094B4-5BDE-403F-966E-00DB4BED8186}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{657094B4-5BDE-403F-966E-00DB4BED8186}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{657094B4-5BDE-403F-966E-00DB4BED8186}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{657094B4-5BDE-403F-966E-00DB4BED8186}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

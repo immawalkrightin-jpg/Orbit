@@ -1,0 +1,10 @@
+bin/
+obj/
+node_modules/
+dist/
+docker-compose.override.yml
+.env
+.vs/
+.vscode/
+.idea/
+*.user
