@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 1** (`stage/1-discovery` branch)
-Last working step: **1D done** (3 standalone workers live-verified with Control Plane — RTT, `Degraded -> Offline`, auto-reconnect on worker & Control Plane restart, 21/21 tests passing)
-Next up: **1E** — React + TypeScript + SignalR + ECharts live infrastructure dashboard
+Currently on: **Stage 1** (`main`)
+Last working step: **1E done** (React + TS + SignalR + ECharts live dashboard built with 0 TS errors and verified through Vite `:5173` proxy against live Control Plane + 3 workers)
+Next up: **1F** — demo workload, `scripts/dev-up.ps1`, `scripts/verify-stage-1.ps1`, protocol docs, and tagging `v0.1-discovery`
 
 ---
 
@@ -50,12 +50,15 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Cross-platform CPU/RAM sampler (Windows `GetSystemTimes` + `GlobalMemoryStatusEx`, Linux `/proc` + cgroup v2)
 - [x] `Orbit.WorkerAgent` TCP client (connect, register, answer `Ping` with `Pong`, push telemetry every 2s, reconnect with exponential backoff + jitter)
 - [x] Live end-to-end test: Control Plane + 3 local Worker Agents, verified RTT, `Degraded -> Offline`, worker restart, and Control Plane restart auto-reconnect (21/21 tests passing)
-- [ ] Commit 1D
+- [x] Commit 1D
 
 ### 1E — Live React + TypeScript Dashboard
-- [ ] Vite + React + TS + `@microsoft/signalr` + `echarts` under `src/frontend/` (proxy `/api` & `/hubs` to `localhost:5080`)
-- [ ] SignalR cluster store with auto-reconnect + snapshot resync
-- [ ] Infrastructure page: cluster summary bar, live node cards (CPU/RAM/RTT + clear `SIM` badge on simulated hardware), clickable node drawer with live ECharts, live event feed
+- [x] Vite + React + TS + `@microsoft/signalr` + `echarts` under `src/frontend/` (proxy `/api` & `/hubs` to `localhost:5080`)
+- [x] SignalR cluster store with auto-reconnect + snapshot resync
+- [x] Infrastructure page: cluster summary bar, live node cards (CPU/RAM/RTT + clear `SIM` badge on simulated hardware), clickable node drawer with live ECharts, live event feed
+- [x] Verified `npm run build` (0 TS errors) + live Vite `:5173` proxy with Control Plane + 3 Online workers
+- [ ] Fix empty-state command in `InfrastructurePage.tsx` (`Orbit.Worker` -> `Orbit.WorkerAgent`) — folded into 1F
+- [ ] Commit 1E
 
 ### 1F — Demo Workload & Stage 1 Sign-off
 - [ ] Small deterministic test workload (`workloads/orbit-demo-workload/` — `/health`, `/info`, `/work`) ready for Stage 2
@@ -134,3 +137,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 10:** Switched Stage 1 DB from PostgreSQL/Docker to SQLite (`data/orbit.db`, WAL mode, UTC ticks converter) so anyone can run Stage 1 locally with just `dotnet run` and zero Docker setup. Generated `Stage1_InitialDiscovery` migration and verified all REST endpoints on port `5080`.
 - **Dec 10:** Finished 1C — TCP worker gateway (port `7100`), RTT ping/pong, heartbeat reaper, SignalR `/hubs/orbit`, and loopback TCP tests (16/16 passing). Note to revisit later: add a shared auth token on port `7100` before testing on a public/campus LAN.
 - **Dec 10:** Finished 1D — 3 heterogeneous worker profiles + standalone `Orbit.WorkerAgent` (21/21 tests passing). Live-tested Control Plane + all 3 workers locally: real Windows CPU/RAM + scaled 32 GB on worker-c, RTT ~7-12ms, exact `Degraded` (6s) -> `Offline` (16s) timeout, and 3/3 automatic reconnect after killing and restarting the Control Plane.
+- **Dec 11:** Finished 1E — React/TS/SignalR/ECharts live dashboard under `src/frontend/` (`npm run build` clean with 0 TS errors; verified `:5173` Vite proxy serving live `/api/health`, `/api/nodes` 3/3 Online, and `/hubs/orbit/negotiate` WebSocket). Only tiny fix left: `WORKER_COMMAND` string in `InfrastructurePage.tsx` points to `Orbit.Worker` instead of `Orbit.WorkerAgent` (fixing in 1F).
