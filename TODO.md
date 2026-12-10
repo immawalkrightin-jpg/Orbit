@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
 Currently on: **Stage 1** (`stage/1-discovery` branch)
-Last working step: **1C done** (TCP gateway on `7100`, RTT ping/pong, heartbeat reaper, SignalR hub `/hubs/orbit`, 16/16 tests passing)
-Next up: **1D** — standalone `Orbit.WorkerAgent` + 3 node profiles (`worker-a-general`, `worker-b-gpu`, `worker-c-highmem`)
+Last working step: **1D done** (3 standalone workers live-verified with Control Plane — RTT, `Degraded -> Offline`, auto-reconnect on worker & Control Plane restart, 21/21 tests passing)
+Next up: **1E** — React + TypeScript + SignalR + ECharts live infrastructure dashboard
 
 ---
 
@@ -43,13 +43,14 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Periodic `Ping`/`Pong` loop (every 4s) to measure real TCP RTT (`lastRttMs`)
 - [x] `NodeHealthEvaluator` + `HeartbeatReaperService` (tick 2s: `Degraded` > 6s, `Offline` > 15s)
 - [x] Unit tests for health state transitions + live loopback TCP gateway test (16/16 passing, verified live on ports `5080` & `7100`)
-- [ ] Commit 1C on `stage/1-discovery`
+- [x] Commit 1C on `stage/1-discovery`
 
 ### 1D — Worker Agent & 3 Node Profiles
-- [ ] 3 worker profile JSONs (`worker-a-general`, `worker-b-gpu` with simulated GPU/VRAM, `worker-c-highmem`)
-- [ ] Cross-platform CPU/RAM sampler (works natively on Windows laptops + Linux/Docker later)
-- [ ] `Orbit.WorkerAgent` TCP client (connect, register, answer `Ping` with `Pong`, push telemetry every 2s, reconnect with exponential backoff + jitter)
-- [ ] Test running 1 Control Plane + 3 local Worker Agents simultaneously, kill one, verify `Degraded -> Offline -> Reconnected`
+- [x] 3 worker profile JSONs (`worker-a-general`, `worker-b-gpu` with simulated GPU/VRAM, `worker-c-highmem`)
+- [x] Cross-platform CPU/RAM sampler (Windows `GetSystemTimes` + `GlobalMemoryStatusEx`, Linux `/proc` + cgroup v2)
+- [x] `Orbit.WorkerAgent` TCP client (connect, register, answer `Ping` with `Pong`, push telemetry every 2s, reconnect with exponential backoff + jitter)
+- [x] Live end-to-end test: Control Plane + 3 local Worker Agents, verified RTT, `Degraded -> Offline`, worker restart, and Control Plane restart auto-reconnect (21/21 tests passing)
+- [ ] Commit 1D
 
 ### 1E — Live React + TypeScript Dashboard
 - [ ] Vite + React + TS + `@microsoft/signalr` + `echarts` under `src/frontend/` (proxy `/api` & `/hubs` to `localhost:5080`)
@@ -132,3 +133,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 10:** Finished 1A (solution structure, raw TCP 4-byte length-prefixed JSON codec, 5/5 tests passing).
 - **Dec 10:** Switched Stage 1 DB from PostgreSQL/Docker to SQLite (`data/orbit.db`, WAL mode, UTC ticks converter) so anyone can run Stage 1 locally with just `dotnet run` and zero Docker setup. Generated `Stage1_InitialDiscovery` migration and verified all REST endpoints on port `5080`.
 - **Dec 10:** Finished 1C — TCP worker gateway (port `7100`), RTT ping/pong, heartbeat reaper, SignalR `/hubs/orbit`, and loopback TCP tests (16/16 passing). Note to revisit later: add a shared auth token on port `7100` before testing on a public/campus LAN.
+- **Dec 10:** Finished 1D — 3 heterogeneous worker profiles + standalone `Orbit.WorkerAgent` (21/21 tests passing). Live-tested Control Plane + all 3 workers locally: real Windows CPU/RAM + scaled 32 GB on worker-c, RTT ~7-12ms, exact `Degraded` (6s) -> `Offline` (16s) timeout, and 3/3 automatic reconnect after killing and restarting the Control Plane.

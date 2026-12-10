@@ -1,0 +1,12 @@
+{
+  "nodeId": "worker-b-gpu",
+  "displayName": "Worker B (AI GPU)",
+  "region": "zone-a",
+  "simulatedCpuCores": null,
+  "simulatedRamMb": null,
+  "capabilities": [
+    { "key": "gpu.cuda", "value": "12.4", "isSimulated": true },
+    { "key": "gpu.vram_gb", "value": "16", "isSimulated": true },
+    { "key": "runtime.python", "value": "3.11", "isSimulated": true }
+  ]
+}

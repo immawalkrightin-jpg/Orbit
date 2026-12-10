@@ -1,0 +1,11 @@
+{
+  "nodeId": "worker-a-general",
+  "displayName": "Worker A (General)",
+  "region": "zone-a",
+  "simulatedCpuCores": null,
+  "simulatedRamMb": null,
+  "capabilities": [
+    { "key": "runtime.dotnet", "value": "8.0", "isSimulated": false },
+    { "key": "workload.general", "value": "true", "isSimulated": false }
+  ]
+}

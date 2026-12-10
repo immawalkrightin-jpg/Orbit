@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\backend\Orbit.Contracts\Orbit.Contracts.csproj" />
     <ProjectReference Include="..\..\src\backend\Orbit.Domain\Orbit.Domain.csproj" />
     <ProjectReference Include="..\..\src\backend\Orbit.ControlPlane\Orbit.ControlPlane.csproj" />
+    <ProjectReference Include="..\..\src\backend\Orbit.WorkerAgent\Orbit.WorkerAgent.csproj" />
   </ItemGroup>
 
 </Project>

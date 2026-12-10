@@ -1,0 +1,12 @@
+{
+  "nodeId": "worker-c-highmem",
+  "displayName": "Worker C (High-Mem)",
+  "region": "zone-b",
+  "simulatedCpuCores": 16,
+  "simulatedRamMb": 32768,
+  "capabilities": [
+    { "key": "storage.high_throughput", "value": "nvme", "isSimulated": true },
+    { "key": "memory.tier", "value": "high", "isSimulated": true },
+    { "key": "network.low_latency", "value": "true", "isSimulated": true }
+  ]
+}
