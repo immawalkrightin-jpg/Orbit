@@ -1,6 +1,43 @@
+using System.Text.Json.Serialization;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Orbit.ControlPlane.Modules.Nodes;
+using Orbit.Domain.Nodes;
+using Orbit.Infrastructure.Persistence;
+
 var builder = WebApplication.CreateBuilder(args);
+
+var connection = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+
+builder.Services.AddDbContext<OrbitDbContext>(o => o.UseSqlite(connection));
+builder.Services.AddScoped<INodeRepository, NodeRepository>();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .WithOrigins("http://localhost:5173", "http://localhost:3000")
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
 var app = builder.Build();
 
-app.MapGet("/", () => "Hello World!");
+// SQLite creates the database file, but not its parent folder.
+var dataDirectory = Path.GetDirectoryName(new SqliteConnectionStringBuilder(connection).DataSource);
+if (!string.IsNullOrEmpty(dataDirectory))
+    Directory.CreateDirectory(dataDirectory);
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var database = scope.ServiceProvider.GetRequiredService<OrbitDbContext>().Database;
+    await database.MigrateAsync();
+    await database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;");
+}
+
+app.UseSwagger();
+app.UseSwaggerUI();
+app.UseCors();
+app.MapNodeEndpoints();
 
 app.Run();
