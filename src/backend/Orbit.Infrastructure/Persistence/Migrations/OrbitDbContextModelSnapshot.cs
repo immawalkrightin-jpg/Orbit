@@ -186,6 +186,229 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                     b.ToTable("worker_nodes", (string)null);
                 });
 
+            modelBuilder.Entity("Orbit.Domain.Workloads.DeploymentInstance", b =>
+                {
+                    b.Property<string>("InstanceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("instance_id");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Host")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("host");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("message");
+
+                    b.Property<string>("NodeId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("node_id");
+
+                    b.Property<int?>("Port")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("port");
+
+                    b.Property<int?>("ProcessId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("process_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("WorkloadId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workload_id");
+
+                    b.HasKey("InstanceId");
+
+                    b.HasIndex("NodeId");
+
+                    b.HasIndex("WorkloadId", "Status");
+
+                    b.ToTable("deployment_instances", (string)null);
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Workloads.PlacementDecision", b =>
+                {
+                    b.Property<string>("DecisionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("decision_id");
+
+                    b.Property<long>("DecidedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("decided_at_utc");
+
+                    b.Property<string>("EvaluationsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("evaluations_json");
+
+                    b.Property<string>("SelectedNodeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("selected_node_id");
+
+                    b.Property<string>("StrategyName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("strategy_name");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("succeeded");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("WorkloadId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workload_id");
+
+                    b.HasKey("DecisionId");
+
+                    b.HasIndex("WorkloadId", "DecidedAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("placement_decisions", (string)null);
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Workloads.ResourceLease", b =>
+                {
+                    b.Property<string>("LeaseId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lease_id");
+
+                    b.Property<bool>("ExclusiveGpu")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("exclusive_gpu");
+
+                    b.Property<long>("ExpiresAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<string>("InstanceId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("instance_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NodeId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("node_id");
+
+                    b.Property<int>("ReservedCpuCores")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reserved_cpu_cores");
+
+                    b.Property<long>("ReservedRamMb")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reserved_ram_mb");
+
+                    b.HasKey("LeaseId");
+
+                    b.HasIndex("InstanceId")
+                        .IsUnique();
+
+                    b.HasIndex("NodeId", "IsActive", "ExpiresAtUtc");
+
+                    b.ToTable("resource_leases", (string)null);
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Workloads.WorkloadSpec", b =>
+                {
+                    b.Property<string>("WorkloadId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workload_id");
+
+                    b.Property<string>("Arguments")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("arguments");
+
+                    b.Property<string>("Artifact")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("artifact");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("ExclusiveGpu")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("exclusive_gpu");
+
+                    b.Property<string>("HealthPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("health_path");
+
+                    b.Property<int>("MinCpuCores")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("min_cpu_cores");
+
+                    b.Property<long>("MinRamMb")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("min_ram_mb");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<bool>("PreferLowLoad")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("prefer_low_load");
+
+                    b.Property<bool>("PreferLowRtt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("prefer_low_rtt");
+
+                    b.Property<int>("Replicas")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("replicas");
+
+                    b.Property<string>("RequiredCapabilitiesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("required_capabilities_json");
+
+                    b.Property<string>("Runtime")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("runtime");
+
+                    b.Property<string>("SchedulingStrategy")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("scheduling_strategy");
+
+                    b.HasKey("WorkloadId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("workload_specs", (string)null);
+                });
+
             modelBuilder.Entity("Orbit.Domain.Nodes.NodeCapability", b =>
                 {
                     b.HasOne("Orbit.Domain.Nodes.WorkerNode", null)
@@ -213,9 +436,53 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Orbit.Domain.Workloads.DeploymentInstance", b =>
+                {
+                    b.HasOne("Orbit.Domain.Nodes.WorkerNode", null)
+                        .WithMany()
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Orbit.Domain.Workloads.WorkloadSpec", null)
+                        .WithMany()
+                        .HasForeignKey("WorkloadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Workloads.PlacementDecision", b =>
+                {
+                    b.HasOne("Orbit.Domain.Workloads.WorkloadSpec", null)
+                        .WithMany()
+                        .HasForeignKey("WorkloadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Workloads.ResourceLease", b =>
+                {
+                    b.HasOne("Orbit.Domain.Workloads.DeploymentInstance", null)
+                        .WithOne("Lease")
+                        .HasForeignKey("Orbit.Domain.Workloads.ResourceLease", "InstanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Orbit.Domain.Nodes.WorkerNode", null)
+                        .WithMany()
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Orbit.Domain.Nodes.WorkerNode", b =>
                 {
                     b.Navigation("Capabilities");
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Workloads.DeploymentInstance", b =>
+                {
+                    b.Navigation("Lease");
                 });
 #pragma warning restore 612, 618
         }

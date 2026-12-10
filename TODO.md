@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 1 complete (`v0.1-discovery`)** on `main`
-Last working step: **1F done** — `scripts/verify-stage-1.ps1` passed 8/8 end-to-end (21/21 backend tests, frontend build, live 3-worker discovery + failover + reconnect, Vite proxy, demo workload)
-Next up: Commit & tag `v0.1-discovery`, then decide Stage 2 worker runtime (local processes vs. Docker) before starting **Stage 2 (`v0.2-deploy`)**
+Currently on: **Stage 2 (`v0.2-deploy`)** — Workload Studio, Deterministic Scheduler, Atomic Leases & Local Process Runner
+Last working checkpoint: **2A verified** (`Stage2_WorkloadScheduling` migration applied, 37/37 tests passing, Stage 1 gate 8/8 clean)
+Next up: **2B** — Control Plane deployment orchestrator, TCP command dispatch, lease reaper, REST/SignalR APIs
 
 ---
 
@@ -11,7 +11,7 @@ Next up: Commit & tag `v0.1-discovery`, then decide Stage 2 worker runtime (loca
 Keeping `main` only for finished, tested stages so we always have something demo-ready if we run short on time.
 
 - [x] **Stage 1 (`v0.1-discovery`)** — Node discovery, raw TCP worker protocol, SQLite persistence, live web dashboard
-- [ ] **Stage 2 (`v0.2-deploy`)** — Workload specs, deterministic scheduler, resource leases, running containers on workers
+- [/] **Stage 2 (`v0.2-deploy`)** — Workload specs, deterministic scheduler, resource leases, running workloads via pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` now, `DockerWorkloadRunner` on deploy)
 - [ ] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
 - [ ] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
 - [ ] **Stage 5 (`v0.5-twin3d`)** — 3D digital twin in Three.js / R3F *(independent plugin — pause & check updates before starting 3D models)*
@@ -64,18 +64,39 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Small deterministic test workload (`workloads/orbit-demo-workload/` — `/health`, `/info`, `/work`) ready for Stage 2
 - [x] One-command local runner (`scripts/dev-up.ps1`) + automated verification script (`scripts/verify-stage-1.ps1` — 8/8 passed)
 - [x] Protocol notes (`docs/architecture/worker-protocol.md`) + `README.md` (including multi-laptop LAN setup)
-- [ ] Commit 1F and tag `v0.1-discovery` on `main`
+- [x] Commit 1F and tag `v0.1-discovery` on `main`
 
 ---
 
 ## Stage 2 — Workload Deployment & Scheduling (`v0.2-deploy`)
 
-- [ ] Workload spec, deployment instance, resource lease, and placement decision models + new migration
-- [ ] Deterministic scheduler pipeline: hard-constraint filter (with rejection reasons) + soft-preference scorer (`FirstFit`, `ResourceAware`)
-- [ ] Atomic resource leasing with TTL expiry + concurrent double-booking test
-- [ ] Extend TCP protocol (`DeployContainer`, `StopContainer`, `ContainerStatus`) + worker container runner + dynamic port mapping & `/health` readiness check
-- [ ] Frontend Deployment Studio + Scheduler Decision Trace view
-- [ ] Cumulative `scripts/verify-stage-2.ps1`, merge to `main`, tag `v0.2-deploy`
+> Runtime note: build behind `IWorkloadRunner` with `LocalProcessWorkloadRunner` during development, then drop in `DockerWorkloadRunner` when deploying.
+
+### 2A — Contracts, Domain Models, Scheduler Engine & Atomic Leases
+- [x] Extend `MessageType` + wire payloads (`DeployWorkload`, `DeployWorkloadAck`, `StopWorkload`, `WorkloadStatus`) and add `WorkloadDtos.cs`
+- [x] Add Domain models (`WorkloadSpec`, `DeploymentInstance`, `ResourceLease`, `PlacementDecision`) + pure deterministic scheduler (`HardConstraintFilter`, `FirstFitStrategy`, `ResourceAwareStrategy`)
+- [x] Add EF Core SQLite mappings (`workload_specs`, `deployment_instances`, `resource_leases`, `placement_decisions`) + `IWorkloadRepository` with atomic lease acquisition + `Stage2_WorkloadScheduling` migration
+- [x] Unit tests for hard-constraint rejection reasons, strategy scoring, and concurrent exclusive-GPU lease race test (37/37 passing; Stage 1 verify 8/8 clean)
+- [ ] Commit 2A
+
+### 2B — Control Plane Orchestration, TCP Dispatch, Lease Reaper & APIs
+- [ ] Extend `WorkerTcpGatewayService` to send `DeployWorkload`/`StopWorkload` commands and handle `DeployWorkloadAck`/`WorkloadStatus`
+- [ ] Add `LeaseReaperService` (expire leases on dead/offline nodes, release on stop/fail)
+- [ ] Add Workload/Deployment REST endpoints, SignalR `DeploymentUpdated` broadcast, and flip `features.workloads = true`
+
+### 2C — Worker `IWorkloadRunner` & `LocalProcessWorkloadRunner`
+- [ ] Auto-advertise `runtime.process` capability on workers
+- [ ] Implement `IWorkloadRunner` + `LocalProcessWorkloadRunner` (dynamic free port allocation, launch `Orbit.DemoWorkload`, `/health` readiness probe, clean stop + exit monitoring)
+- [ ] Wire `DeployWorkload`/`StopWorkload` handlers into `WorkerClient` + tests
+
+### 2D — Frontend Workload Deployment Studio & Decision Trace
+- [ ] Activate `Workloads` tab via `/api/system/capabilities`
+- [ ] Build Deployment Studio form + preset templates (General API, GPU Inference, High-Mem Batch)
+- [ ] Live Deployments table (assigned node, endpoint, lease TTL, Stop/Redeploy) + expandable Scheduler Decision Trace viewer
+
+### 2E — Cumulative `verify-stage-2.ps1` & Tag `v0.2-deploy`
+- [ ] Cumulative verification script (all Stage 1 checks + GPU placement filtering, concurrent lease safety, live deployed `/work` check, teardown + lease release)
+- [ ] Tag `v0.2-deploy`
 
 ---
 
@@ -100,9 +121,9 @@ Keeping `main` only for finished, tested stages so we always have something demo
 
 ---
 
-## Stage 5 — 3D Digital Twin (`v0.5-twin3d`)
+## Stage 5 — 3D Digital Twin & FPS Controller (`v0.5-twin3d`)
 
-> Note: Check in on the 3D model updates before starting this stage.
+> Note: Includes first-person (FPS) walk-around controller inside the 3D server room (toggled with overview camera). Check in on 3D models & updates before starting this stage.
 
 - [ ] Throttled (~4 Hz) `TrafficPulse` SignalR event for routed request intensity
 - [ ] Lightweight `.glb` models or procedural placeholders bound to the existing SignalR store
@@ -139,3 +160,5 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 10:** Finished 1D — 3 heterogeneous worker profiles + standalone `Orbit.WorkerAgent` (21/21 tests passing). Live-tested Control Plane + all 3 workers locally: real Windows CPU/RAM + scaled 32 GB on worker-c, RTT ~7-12ms, exact `Degraded` (6s) -> `Offline` (16s) timeout, and 3/3 automatic reconnect after killing and restarting the Control Plane.
 - **Dec 11:** Finished 1E — React/TS/SignalR/ECharts live dashboard under `src/frontend/` (`npm run build` clean with 0 TS errors; verified `:5173` Vite proxy serving live `/api/health`, `/api/nodes` 3/3 Online, and `/hubs/orbit/negotiate` WebSocket).
 - **Dec 11:** Stage 1 (`v0.1-discovery`) verified end-to-end! Added `Orbit.DemoWorkload`, `scripts/dev-up.ps1`, `scripts/verify-stage-1.ps1`, `docs/architecture/worker-protocol.md`, and `README.md`. Caught and fixed PowerShell case-insensitive `$cp`/`$vite` variable collisions in the verify script; all 8/8 steps now pass cleanly.
+- **Dec 11:** Tagged `v0.1-discovery` cleanly on `main`. Starting Stage 2 (`v0.2-deploy`) using a Nomad-style pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` during dev, `DockerWorkloadRunner` plugged in for deployment). Also noted FPS walk-around controller for Stage 5's 3D digital twin.
+- **Dec 11:** Finished 2A — Stage 2 wire messages, workload/lease/decision models, deterministic scheduler (`FirstFit` + `ResourceAware`), atomic SQLite lease repository, `Stage2_WorkloadScheduling` migration, 37/37 tests passing, and Stage 1 regression gate still 8/8 green.

@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Nodes;
 using Orbit.Domain.Nodes;
+using Orbit.Domain.Scheduling;
+using Orbit.Domain.Workloads;
 using Orbit.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +15,13 @@ var connection = builder.Configuration.GetConnectionString("DefaultConnection")
 
 builder.Services.AddDbContext<OrbitDbContext>(o => o.UseSqlite(connection));
 builder.Services.AddScoped<INodeRepository, NodeRepository>();
+
+// Stage 2: workload scheduling (DI only; endpoints come later)
+builder.Services.AddScoped<IWorkloadRepository, WorkloadRepository>();
+builder.Services.AddSingleton<ISchedulingStrategy, FirstFitStrategy>();
+builder.Services.AddSingleton<ISchedulingStrategy, ResourceAwareStrategy>();
+builder.Services.AddSingleton<WorkloadScheduler>();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
