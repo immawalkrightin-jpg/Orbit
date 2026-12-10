@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Nodes;
 using Orbit.Domain.Nodes;
 using Orbit.Infrastructure.Persistence;
@@ -20,6 +21,12 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .AllowAnyHeader()
     .AllowAnyMethod()
     .AllowCredentials()));
+builder.Services.Configure<TcpGatewayOptions>(builder.Configuration.GetSection(TcpGatewayOptions.SectionName));
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IRealtimeBroadcaster, SignalRRealtimeBroadcaster>();
+builder.Services.AddSingleton<NodeHealthEvaluator>();
+builder.Services.AddHostedService<WorkerTcpGatewayService>();
+builder.Services.AddHostedService<HeartbeatReaperService>();
 
 var app = builder.Build();
 
@@ -38,6 +45,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();
+app.MapHub<OrbitHub>("/hubs/orbit");
 app.MapNodeEndpoints();
 
 app.Run();

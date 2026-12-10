@@ -33,11 +33,11 @@ public static class NodeEndpoints
         }));
 
         api.MapGet("/nodes", async (INodeRepository repo, CancellationToken ct) =>
-            (await repo.GetAllNodesAsync(ct)).Select(ToSummary).ToList());
+            (await repo.GetAllNodesAsync(ct)).Select(NodeMapper.ToSummary).ToList());
 
         api.MapGet("/nodes/events", async (INodeRepository repo, CancellationToken ct, int limit = 50) =>
             (await repo.GetRecentEventsAsync(Math.Clamp(limit, 1, 200), ct))
-                .Select(e => new NodeEventDto(e.Id, e.NodeId, e.EventType.ToString(), e.Message, e.OccurredAtUtc))
+                .Select(NodeMapper.ToEventDto)
                 .ToList());
 
         api.MapGet("/nodes/{nodeId}", async (string nodeId, INodeRepository repo, CancellationToken ct) =>
@@ -45,23 +45,15 @@ public static class NodeEndpoints
             var found = await repo.GetNodeWithLatestTelemetryAsync(nodeId, ct);
             if (found is null) return Results.NotFound();
             var (node, latest) = found.Value;
-            return Results.Ok(new NodeDetailDto(ToSummary(node), node.RegisteredAtUtc,
-                latest is null ? null : ToSample(latest)));
+            return Results.Ok(new NodeDetailDto(NodeMapper.ToSummary(node), node.RegisteredAtUtc,
+                latest is null ? null : NodeMapper.ToSample(latest)));
         });
 
         api.MapGet("/nodes/{nodeId}/telemetry", async (string nodeId, INodeRepository repo, CancellationToken ct, int limit = 60) =>
         {
             if (!await repo.NodeExistsAsync(nodeId, ct)) return Results.NotFound();
             var rows = await repo.GetTelemetryAsync(nodeId, Math.Clamp(limit, 1, 300), ct);
-            return Results.Ok(rows.Select(ToSample).ToList());
+            return Results.Ok(rows.Select(NodeMapper.ToSample).ToList());
         });
     }
-
-    private static NodeSummaryDto ToSummary(WorkerNode n) => new(
-        n.NodeId, n.DisplayName, n.Hostname, n.Region, n.Status.ToString(), n.TotalCpuCores, n.TotalRamMb,
-        n.LastSeenUtc, n.LastRttMs, n.LatestCpuPercent, n.LatestUsedRamMb,
-        n.Capabilities.OrderBy(c => c.Key).Select(c => new CapabilityDto(c.Key, c.Value, c.IsSimulated)).ToList());
-
-    private static TelemetrySampleDto ToSample(NodeTelemetrySnapshot t) => new(
-        t.NodeId, t.CapturedAtUtc, t.CpuUsagePercent, t.UsedRamMb, t.AvailableRamMb, t.RttMs);
 }

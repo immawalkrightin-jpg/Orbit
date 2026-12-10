@@ -1,0 +1,381 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using Microsoft.Extensions.Options;
+using Orbit.ControlPlane.Hubs;
+using Orbit.Contracts.Protocol;
+using Orbit.Domain.Nodes;
+
+namespace Orbit.ControlPlane.Modules.Nodes;
+
+public class WorkerTcpGatewayService(
+    IServiceScopeFactory scopeFactory,
+    IRealtimeBroadcaster broadcaster,
+    IOptions<TcpGatewayOptions> options,
+    ILogger<WorkerTcpGatewayService> logger) : BackgroundService
+{
+    private const int MaxPendingPings = 32;
+
+    private readonly TcpGatewayOptions _options = options.Value;
+    private readonly ConcurrentDictionary<string, WorkerConnection> _connections = new();
+    private readonly SemaphoreSlim _registrationLock = new(1, 1);
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public int BoundPort { get; private set; }
+    public Task Ready => _ready.Task;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var listener = new TcpListener(IPAddress.Any, _options.Port);
+        var handlers = new ConcurrentDictionary<Task, byte>();
+        try
+        {
+            listener.Start();
+            BoundPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+            _ready.TrySetResult();
+            logger.LogInformation("Worker TCP gateway listening on port {Port}.", BoundPort);
+
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    var client = await listener.AcceptTcpClientAsync(stoppingToken);
+                    var handler = HandleConnectionAsync(client, stoppingToken);
+                    handlers.TryAdd(handler, 0);
+                    _ = handler.ContinueWith(t => handlers.TryRemove(t, out _), TaskScheduler.Default);
+                }
+                catch (SocketException ex)
+                {
+                    logger.LogWarning(ex, "Failed to accept a worker connection.");
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal shutdown.
+        }
+        catch (Exception ex)
+        {
+            _ready.TrySetException(ex);
+            throw;
+        }
+        finally
+        {
+            _ready.TrySetCanceled();
+            listener.Stop();
+            await Task.WhenAll(handlers.Keys);
+        }
+    }
+
+    private async Task HandleConnectionAsync(TcpClient client, CancellationToken stoppingToken)
+    {
+        using var ownedClient = client;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        WorkerConnection? connection = null;
+        var pingTask = Task.CompletedTask;
+
+        try
+        {
+            client.NoDelay = true;
+            connection = new WorkerConnection(client, cts);
+
+            if (!await RegisterAsync(connection, stoppingToken)) return;
+
+            pingTask = PingLoopAsync(connection);
+            await ReceiveLoopAsync(connection);
+        }
+        catch (OperationCanceledException)
+        {
+            // Handshake timeout, replaced connection, or shutdown.
+        }
+        catch (ProtocolFramingException ex)
+        {
+            logger.LogWarning(ex, "Invalid frame from worker {NodeId}; closing connection.", connection?.NodeId);
+            if (connection is not null) await TrySendErrorAsync(connection, "INVALID_FRAME", "Invalid protocol frame.");
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+        {
+            logger.LogInformation(ex, "Connection to worker {NodeId} was lost.", connection?.NodeId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Connection handler failed for worker {NodeId}.", connection?.NodeId);
+        }
+        finally
+        {
+            connection?.Close();
+            await pingTask;
+            if (connection is not null) await CleanUpAsync(connection, stoppingToken);
+        }
+    }
+
+    private async Task<bool> RegisterAsync(WorkerConnection connection, CancellationToken stoppingToken)
+    {
+        ProtocolEnvelope? first;
+        using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(connection.Token))
+        {
+            handshake.CancelAfter(_options.HandshakeTimeout);
+            first = await TcpFrameCodec.ReadAsync(connection.Stream, handshake.Token);
+        }
+        if (first is null) return false;
+
+        RegisterPayload? reg = null;
+        if (first.Type == MessageType.Register)
+        {
+            try { reg = first.GetPayload<RegisterPayload>(); }
+            catch (Exception ex) { logger.LogWarning(ex, "Malformed Register payload."); }
+        }
+
+        if (reg is null || string.IsNullOrWhiteSpace(reg.NodeId))
+        {
+            await TrySendErrorAsync(connection, "INVALID_HANDSHAKE", "The first frame must be a Register with a NodeId.");
+            return false;
+        }
+
+        var ct = connection.Token;
+        await _registrationLock.WaitAsync(ct);
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
+            var existed = await repo.NodeExistsAsync(reg.NodeId, ct);
+
+            connection.NodeId = reg.NodeId;
+            var stale = _connections.GetValueOrDefault(reg.NodeId);
+            // Store before closing, so the stale handler's cleanup sees it was replaced.
+            _connections[reg.NodeId] = connection;
+            stale?.Close();
+
+            var now = DateTimeOffset.UtcNow;
+            var node = new WorkerNode
+            {
+                NodeId = reg.NodeId,
+                DisplayName = reg.DisplayName,
+                Hostname = reg.Hostname,
+                Region = reg.Region,
+                TotalCpuCores = reg.TotalCpuCores,
+                TotalRamMb = reg.TotalRamMb,
+                Status = NodeStatus.Online,
+                LastSeenUtc = now,
+                RegisteredAtUtc = now
+            };
+            var capabilities = (reg.Capabilities ?? [])
+                .Select(c => new NodeCapability { NodeId = reg.NodeId, Key = c.Key, Value = c.Value, IsSimulated = c.IsSimulated })
+                .ToList();
+
+            await repo.UpsertNodeAsync(node, capabilities, ct);
+            connection.Registered = true;
+
+            await LogEventAsync(repo, broadcaster, reg.NodeId,
+                existed ? NodeEventType.Reconnected : NodeEventType.Registered,
+                existed ? "Worker reconnected." : "Worker registered.", ct);
+            await BroadcastNodeAsync(repo, reg.NodeId, ct);
+        }
+        finally
+        {
+            _registrationLock.Release();
+        }
+
+        await connection.SendAsync(MessageType.RegisterAck,
+            new RegisterAckPayload(true, "Registered", _options.HeartbeatIntervalSeconds), first.CorrelationId);
+        return true;
+    }
+
+    private async Task PingLoopAsync(WorkerConnection connection)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(_options.PingInterval);
+            while (await timer.WaitForNextTickAsync(connection.Token))
+            {
+                if (connection.PendingPings.Count >= MaxPendingPings) connection.PendingPings.Clear();
+
+                var nonce = Guid.NewGuid().ToString("N");
+                connection.PendingPings[nonce] = Stopwatch.GetTimestamp();
+                await connection.SendAsync(MessageType.Ping,
+                    new PingPayload(nonce, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Connection closing.
+        }
+        catch (Exception ex)
+        {
+            logger.LogInformation(ex, "Ping to worker {NodeId} failed; closing connection.", connection.NodeId);
+            connection.Close();
+        }
+    }
+
+    private async Task ReceiveLoopAsync(WorkerConnection connection)
+    {
+        while (await TcpFrameCodec.ReadAsync(connection.Stream, connection.Token) is { } frame)
+        {
+            try
+            {
+                await HandleFrameAsync(connection, frame);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or IOException or SocketException or ObjectDisposedException))
+            {
+                logger.LogWarning(ex, "Could not process {Type} from worker {NodeId}.", frame.Type, connection.NodeId);
+                await connection.SendAsync(MessageType.Error,
+                    new ErrorPayload("PROCESSING_FAILED", "The frame could not be processed."), frame.CorrelationId);
+            }
+        }
+    }
+
+    private async Task HandleFrameAsync(WorkerConnection connection, ProtocolEnvelope frame)
+    {
+        var ct = connection.Token;
+        var nodeId = connection.NodeId!;
+
+        switch (frame.Type)
+        {
+            case MessageType.Pong:
+            {
+                var pong = frame.GetPayload<PongPayload>();
+                if (!connection.PendingPings.TryRemove(pong.Nonce, out var sentAt)) return;
+                var rttMs = Math.Round(Stopwatch.GetElapsedTime(sentAt).TotalMilliseconds, 2);
+                connection.LastRttMs = rttMs;
+
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
+                await MarkOnlineAsync(repo, nodeId, rttMs, ct);
+                await BroadcastNodeAsync(repo, nodeId, ct);
+                break;
+            }
+            case MessageType.Heartbeat:
+            {
+                frame.GetPayload<HeartbeatPayload>(); // Rejects malformed payloads.
+
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
+                await MarkOnlineAsync(repo, nodeId, null, ct);
+                await BroadcastNodeAsync(repo, nodeId, ct);
+                break;
+            }
+            case MessageType.Telemetry:
+            {
+                var telemetry = frame.GetPayload<TelemetryPayload>();
+                var snapshot = new NodeTelemetrySnapshot
+                {
+                    NodeId = nodeId,
+                    CapturedAtUtc = DateTimeOffset.UtcNow,
+                    CpuUsagePercent = telemetry.CpuUsagePercent,
+                    UsedRamMb = telemetry.UsedRamMb,
+                    AvailableRamMb = telemetry.AvailableRamMb,
+                    RttMs = connection.LastRttMs
+                };
+
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
+                await repo.RecordTelemetryAsync(snapshot, ct: ct);
+                await MarkOnlineAsync(repo, nodeId, null, ct);
+                await broadcaster.BroadcastTelemetryUpdatedAsync(NodeMapper.ToSample(snapshot), ct);
+                await BroadcastNodeAsync(repo, nodeId, ct);
+                break;
+            }
+            default:
+                logger.LogWarning("Unexpected {Type} frame from worker {NodeId}.", frame.Type, nodeId);
+                await connection.SendAsync(MessageType.Error,
+                    new ErrorPayload("UNEXPECTED_MESSAGE", $"Unexpected message type {frame.Type}."), frame.CorrelationId);
+                break;
+        }
+    }
+
+    private async Task MarkOnlineAsync(INodeRepository repo, string nodeId, double? rttMs, CancellationToken ct)
+    {
+        var previous = (await repo.GetNodeWithLatestTelemetryAsync(nodeId, ct))?.Node.Status;
+        await repo.UpdateNodeHealthAsync(nodeId, NodeStatus.Online, DateTimeOffset.UtcNow, rttMs, ct);
+        if (previous is not null && previous != NodeStatus.Online)
+            await LogEventAsync(repo, broadcaster, nodeId, NodeEventType.Reconnected, "Worker is online again.", ct);
+    }
+
+    private async Task BroadcastNodeAsync(INodeRepository repo, string nodeId, CancellationToken ct)
+    {
+        var found = await repo.GetNodeWithLatestTelemetryAsync(nodeId, ct);
+        if (found is { } result)
+            await broadcaster.BroadcastNodeUpdatedAsync(NodeMapper.ToSummary(result.Node), ct);
+    }
+
+    internal static async Task LogEventAsync(
+        INodeRepository repo, IRealtimeBroadcaster broadcaster,
+        string nodeId, NodeEventType type, string message, CancellationToken ct)
+    {
+        var nodeEvent = new NodeEvent
+        {
+            NodeId = nodeId,
+            EventType = type,
+            Message = message,
+            OccurredAtUtc = DateTimeOffset.UtcNow
+        };
+        await repo.AddEventAsync(nodeEvent, ct);
+        await broadcaster.BroadcastNodeEventLoggedAsync(NodeMapper.ToEventDto(nodeEvent), ct);
+    }
+
+    private async Task CleanUpAsync(WorkerConnection connection, CancellationToken stoppingToken)
+    {
+        if (connection.NodeId is not { } nodeId) return;
+
+        // Removes the entry only if it is still this instance, not a newer reconnect.
+        var wasCurrent = _connections.TryRemove(new KeyValuePair<string, WorkerConnection>(nodeId, connection));
+        if (!wasCurrent || !connection.Registered || stoppingToken.IsCancellationRequested) return;
+
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
+            await LogEventAsync(repo, broadcaster, nodeId, NodeEventType.Disconnected, "Worker disconnected.", stoppingToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not log the disconnect of worker {NodeId}.", nodeId);
+        }
+    }
+
+    private async Task TrySendErrorAsync(WorkerConnection connection, string code, string message)
+    {
+        try
+        {
+            await connection.SendAsync(MessageType.Error, new ErrorPayload(code, message));
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not send {Code} to a worker.", code);
+        }
+    }
+
+    private sealed class WorkerConnection(TcpClient client, CancellationTokenSource cts)
+    {
+        private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+        public NetworkStream Stream { get; } = client.GetStream();
+        public CancellationToken Token { get; } = cts.Token;
+        public ConcurrentDictionary<string, long> PendingPings { get; } = new();
+        public string? NodeId { get; set; }
+        public bool Registered { get; set; }
+        public double? LastRttMs { get; set; }
+
+        public async Task SendAsync<T>(MessageType type, T payload, string? correlationId = null)
+        {
+            await _writeLock.WaitAsync(Token);
+            try
+            {
+                await TcpFrameCodec.WriteAsync(Stream, ProtocolEnvelope.Create(type, payload, correlationId), Token);
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
+        }
+
+        // Safe to call more than once, and from another connection's handler.
+        public void Close()
+        {
+            try { cts.Cancel(); }
+            catch (ObjectDisposedException) { }
+            client.Dispose();
+        }
+    }
+}
