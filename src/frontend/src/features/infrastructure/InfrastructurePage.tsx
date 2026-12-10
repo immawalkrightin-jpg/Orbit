@@ -4,8 +4,7 @@ import { EventTimeline } from './EventTimeline';
 import { NodeCard } from './NodeCard';
 import { NodeInspectorDrawer } from './NodeInspectorDrawer';
 
-// Unverified: adjust if the worker project lives elsewhere.
-const WORKER_COMMAND = 'dotnet run --project src/backend/Orbit.Worker';
+const WORKER_COMMAND = 'dotnet run --project src/backend/Orbit.WorkerAgent -- --profile deploy/worker-profiles/worker-a-general.json';
 
 const gb = (mb: number) => (mb / 1024).toFixed(1);
 

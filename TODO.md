@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 1** (`main`)
-Last working step: **1E done** (React + TS + SignalR + ECharts live dashboard built with 0 TS errors and verified through Vite `:5173` proxy against live Control Plane + 3 workers)
-Next up: **1F** — demo workload, `scripts/dev-up.ps1`, `scripts/verify-stage-1.ps1`, protocol docs, and tagging `v0.1-discovery`
+Currently on: **Stage 1 complete (`v0.1-discovery`)** on `main`
+Last working step: **1F done** — `scripts/verify-stage-1.ps1` passed 8/8 end-to-end (21/21 backend tests, frontend build, live 3-worker discovery + failover + reconnect, Vite proxy, demo workload)
+Next up: Commit & tag `v0.1-discovery`, then decide Stage 2 worker runtime (local processes vs. Docker) before starting **Stage 2 (`v0.2-deploy`)**
 
 ---
 
@@ -10,7 +10,7 @@ Next up: **1F** — demo workload, `scripts/dev-up.ps1`, `scripts/verify-stage-1
 
 Keeping `main` only for finished, tested stages so we always have something demo-ready if we run short on time.
 
-- [/] **Stage 1 (`v0.1-discovery`)** — Node discovery, raw TCP worker protocol, SQLite persistence, live web dashboard
+- [x] **Stage 1 (`v0.1-discovery`)** — Node discovery, raw TCP worker protocol, SQLite persistence, live web dashboard
 - [ ] **Stage 2 (`v0.2-deploy`)** — Workload specs, deterministic scheduler, resource leases, running containers on workers
 - [ ] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
 - [ ] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
@@ -57,14 +57,14 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] SignalR cluster store with auto-reconnect + snapshot resync
 - [x] Infrastructure page: cluster summary bar, live node cards (CPU/RAM/RTT + clear `SIM` badge on simulated hardware), clickable node drawer with live ECharts, live event feed
 - [x] Verified `npm run build` (0 TS errors) + live Vite `:5173` proxy with Control Plane + 3 Online workers
-- [ ] Fix empty-state command in `InfrastructurePage.tsx` (`Orbit.Worker` -> `Orbit.WorkerAgent`) — folded into 1F
-- [ ] Commit 1E
+- [x] Fix empty-state command in `InfrastructurePage.tsx` (`Orbit.Worker` -> `Orbit.WorkerAgent`)
+- [x] Commit 1E
 
 ### 1F — Demo Workload & Stage 1 Sign-off
-- [ ] Small deterministic test workload (`workloads/orbit-demo-workload/` — `/health`, `/info`, `/work`) ready for Stage 2
-- [ ] PowerShell end-to-end check script (`scripts/verify-stage-1.ps1`)
-- [ ] Protocol notes (`docs/architecture/worker-protocol.md`) + `README.md` (including how to run a worker from a second laptop over LAN)
-- [ ] Merge `stage/1-discovery` -> `main` and tag `v0.1-discovery`
+- [x] Small deterministic test workload (`workloads/orbit-demo-workload/` — `/health`, `/info`, `/work`) ready for Stage 2
+- [x] One-command local runner (`scripts/dev-up.ps1`) + automated verification script (`scripts/verify-stage-1.ps1` — 8/8 passed)
+- [x] Protocol notes (`docs/architecture/worker-protocol.md`) + `README.md` (including multi-laptop LAN setup)
+- [ ] Commit 1F and tag `v0.1-discovery` on `main`
 
 ---
 
@@ -137,4 +137,5 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 10:** Switched Stage 1 DB from PostgreSQL/Docker to SQLite (`data/orbit.db`, WAL mode, UTC ticks converter) so anyone can run Stage 1 locally with just `dotnet run` and zero Docker setup. Generated `Stage1_InitialDiscovery` migration and verified all REST endpoints on port `5080`.
 - **Dec 10:** Finished 1C — TCP worker gateway (port `7100`), RTT ping/pong, heartbeat reaper, SignalR `/hubs/orbit`, and loopback TCP tests (16/16 passing). Note to revisit later: add a shared auth token on port `7100` before testing on a public/campus LAN.
 - **Dec 10:** Finished 1D — 3 heterogeneous worker profiles + standalone `Orbit.WorkerAgent` (21/21 tests passing). Live-tested Control Plane + all 3 workers locally: real Windows CPU/RAM + scaled 32 GB on worker-c, RTT ~7-12ms, exact `Degraded` (6s) -> `Offline` (16s) timeout, and 3/3 automatic reconnect after killing and restarting the Control Plane.
-- **Dec 11:** Finished 1E — React/TS/SignalR/ECharts live dashboard under `src/frontend/` (`npm run build` clean with 0 TS errors; verified `:5173` Vite proxy serving live `/api/health`, `/api/nodes` 3/3 Online, and `/hubs/orbit/negotiate` WebSocket). Only tiny fix left: `WORKER_COMMAND` string in `InfrastructurePage.tsx` points to `Orbit.Worker` instead of `Orbit.WorkerAgent` (fixing in 1F).
+- **Dec 11:** Finished 1E — React/TS/SignalR/ECharts live dashboard under `src/frontend/` (`npm run build` clean with 0 TS errors; verified `:5173` Vite proxy serving live `/api/health`, `/api/nodes` 3/3 Online, and `/hubs/orbit/negotiate` WebSocket).
+- **Dec 11:** Stage 1 (`v0.1-discovery`) verified end-to-end! Added `Orbit.DemoWorkload`, `scripts/dev-up.ps1`, `scripts/verify-stage-1.ps1`, `docs/architecture/worker-protocol.md`, and `README.md`. Caught and fixed PowerShell case-insensitive `$cp`/`$vite` variable collisions in the verify script; all 8/8 steps now pass cleanly.
