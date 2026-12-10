@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
 Currently on: **Stage 2 (`v0.2-deploy`)** — Workload Studio, Deterministic Scheduler, Atomic Leases & Local Process Runner
-Last working checkpoint: **2B verified** (42/42 tests passing, live Workload APIs verified on port `5080`)
-Next up: **2C** — Worker `IWorkloadRunner`, `LocalProcessWorkloadRunner`, and `DeployWorkload`/`StopWorkload` TCP handlers
+Last working checkpoint: **2C verified** (44/44 tests passing + live GPU scheduling → real process running on dynamic port → live `/work` 200 → exclusive GPU 409 contention → Stop & lease release → re-deploy)
+Next up: **2D** — Frontend Workload Deployment Studio, live Deployments table, and Scheduler Decision Trace viewer
 
 ---
 
@@ -83,12 +83,13 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Extend `WorkerTcpGatewayService` to send `DeployWorkload`/`StopWorkload` commands and handle `DeployWorkloadAck`/`WorkloadStatus` + lease renewals
 - [x] Add `LeaseReaperService` (expire leases on dead/offline nodes, release on stop/fail)
 - [x] Add Workload/Deployment REST endpoints, SignalR `DeploymentUpdated` broadcast, and flip `features.workloads = true` (42/42 tests passing; live REST smoke test passed)
-- [ ] Commit 2B
+- [x] Commit 2B
 
 ### 2C — Worker `IWorkloadRunner` & `LocalProcessWorkloadRunner`
-- [ ] Auto-advertise `runtime.process` capability on workers
-- [ ] Implement `IWorkloadRunner` + `LocalProcessWorkloadRunner` (dynamic free port allocation, launch `Orbit.DemoWorkload`, `/health` readiness probe, clean stop + exit monitoring)
-- [ ] Wire `DeployWorkload`/`StopWorkload` handlers into `WorkerClient` + tests
+- [x] Auto-advertise `runtime.process` capability on workers
+- [x] Implement `IWorkloadRunner` + `LocalProcessWorkloadRunner` (dynamic free port allocation, launch `Orbit.DemoWorkload`, `/health` readiness probe, clean stop + exit monitoring)
+- [x] Wire `DeployWorkload`/`StopWorkload` handlers into `WorkerClient` + tests (44/44 passing + live end-to-end GPU deploy/contention/stop/re-deploy verified)
+- [ ] Commit 2C
 
 ### 2D — Frontend Workload Deployment Studio & Decision Trace
 - [ ] Activate `Workloads` tab via `/api/system/capabilities`
@@ -164,3 +165,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Tagged `v0.1-discovery` cleanly on `main`. Starting Stage 2 (`v0.2-deploy`) using a Nomad-style pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` during dev, `DockerWorkloadRunner` plugged in for deployment). Also noted FPS walk-around controller for Stage 5's 3D digital twin.
 - **Dec 11:** Finished 2A — Stage 2 wire messages, workload/lease/decision models, deterministic scheduler (`FirstFit` + `ResourceAware`), atomic SQLite lease repository, `Stage2_WorkloadScheduling` migration, 37/37 tests passing, and Stage 1 regression gate still 8/8 green.
 - **Dec 11:** Finished 2B — `DeploymentOrchestrator`, `LeaseReaperService`, TCP command dispatch & ack/status handlers, and all 8 Workload/Deployment REST endpoints (`42/42` tests passing + live HTTP smoke test clean).
+- **Dec 11:** Finished 2C — pluggable `IWorkloadRunner` + `LocalProcessWorkloadRunner` (44/44 tests passing). Live-tested full flow: GPU workload rejected A & C, landed on `worker-b-gpu`, spawned real `Orbit.DemoWorkload` serving `/work` 200 OK, blocked 2nd GPU deploy with 409 (`Exclusive GPU is already leased`), stopped & freed lease, and re-deployed cleanly. Note to revisit later: reconcile or stop running child workloads if a worker's TCP session drops mid-flight.

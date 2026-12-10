@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Sockets;
 using Orbit.Contracts.Protocol;
 using Orbit.WorkerAgent.Config;
+using Orbit.WorkerAgent.Runtime;
 using Orbit.WorkerAgent.Telemetry;
 
 namespace Orbit.WorkerAgent.Protocol;
@@ -11,7 +13,8 @@ public record WorkerClientOptions(string Host, int Port, WorkerProfile Profile, 
 public class WorkerClient(
     WorkerClientOptions options,
     IResourceSampler? sampler = null,
-    Action<string>? log = null)
+    Action<string>? log = null,
+    IWorkloadRunner? runner = null)
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan AckTimeout = TimeSpan.FromSeconds(5);
@@ -20,53 +23,64 @@ public class WorkerClient(
         ?? new SystemResourceSampler(options.Profile.SimulatedCpuCores, options.Profile.SimulatedRamMb);
     private readonly Action<string> _log = log ?? Console.WriteLine;
     private readonly Stopwatch _uptime = Stopwatch.StartNew();
+    private IWorkloadRunner? _runner = runner;
+
+    private IWorkloadRunner Runner => _runner ??= new LocalProcessWorkloadRunner(log: _log);
 
     public async Task RunAsync(CancellationToken ct)
     {
         var backoff = new ReconnectBackoff();
         var stableAfter = options.StableSessionReset ?? TimeSpan.FromSeconds(10);
 
-        while (!ct.IsCancellationRequested)
+        try
         {
-            // Runs from the RegisterAck, so slow failed handshakes never count as a stable session.
-            var session = new Stopwatch();
-            try
+            while (!ct.IsCancellationRequested)
             {
-                await RunSessionAsync(session, ct);
-                _log("Control plane closed the connection.");
-            }
-            catch (Exception) when (ct.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (OperationCanceledException)
-            {
-                _log("Connection attempt timed out.");
-            }
-            catch (Exception ex)
-            {
-                _log($"Connection failed: {ex.Message}");
-            }
+                // Runs from the RegisterAck, so slow failed handshakes never count as a stable session.
+                var session = new Stopwatch();
+                try
+                {
+                    await RunSessionAsync(session, ct);
+                    _log("Control plane closed the connection.");
+                }
+                catch (Exception) when (ct.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (OperationCanceledException)
+                {
+                    _log("Connection attempt timed out.");
+                }
+                catch (Exception ex)
+                {
+                    _log($"Connection failed: {ex.Message}");
+                }
 
-            if (ct.IsCancellationRequested) break;
+                if (ct.IsCancellationRequested) break;
 
-            if (session.IsRunning && session.Elapsed >= stableAfter)
-            {
-                backoff.Reset();
-                _log("Reconnecting now.");
-                continue;
-            }
+                if (session.IsRunning && session.Elapsed >= stableAfter)
+                {
+                    backoff.Reset();
+                    _log("Reconnecting now.");
+                    continue;
+                }
 
-            var delay = backoff.NextDelay();
-            _log($"Reconnecting in {delay.TotalSeconds:0.0}s.");
-            try
-            {
-                await Task.Delay(delay, ct);
+                var delay = backoff.NextDelay();
+                _log($"Reconnecting in {delay.TotalSeconds:0.0}s.");
+                try
+                {
+                    await Task.Delay(delay, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
             }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+        }
+        finally
+        {
+            // Ctrl+C must not leave orphan workload processes behind.
+            await Runner.StopAllAsync(CancellationToken.None);
         }
 
         _log("Worker stopped.");
@@ -89,20 +103,40 @@ public class WorkerClient(
         _log($"Registered with {options.Host}:{options.Port}: {ack.Message}");
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var receive = ReceiveLoopAsync(stream, writeLock, linked.Token);
-        var telemetry = TelemetryLoopAsync(stream, writeLock, ack.HeartbeatIntervalSeconds, linked.Token);
+        var token = linked.Token; // The source is disposed before late callbacks may run.
+        var commands = new ConcurrentDictionary<Task, byte>();
 
-        var first = await Task.WhenAny(receive, telemetry);
-        linked.Cancel();
+        Action<WorkloadExitedEvent> onExit = ev => Track(commands, ReportExitAsync(stream, writeLock, ev, token));
+        Runner.UnexpectedExit += onExit;
         try
         {
-            await Task.WhenAll(receive, telemetry);
+            var receive = ReceiveLoopAsync(stream, writeLock, commands, token);
+            var telemetry = TelemetryLoopAsync(stream, writeLock, ack.HeartbeatIntervalSeconds, token);
+
+            var first = await Task.WhenAny(receive, telemetry);
+            linked.Cancel();
+            try
+            {
+                await Task.WhenAll(receive, telemetry);
+            }
+            catch (Exception)
+            {
+                // Both tasks are now finished; only the one that ended the session matters.
+            }
+            try
+            {
+                await Task.WhenAll(commands.Keys.ToArray());
+            }
+            catch (Exception)
+            {
+                // Command handlers report their own failures.
+            }
+            await first;
         }
-        catch (Exception)
+        finally
         {
-            // Both tasks are now finished; only the one that ended the session matters.
+            Runner.UnexpectedExit -= onExit;
         }
-        await first;
     }
 
     private async Task<RegisterAckPayload> RegisterAsync(Stream stream, SemaphoreSlim writeLock, CancellationToken ct)
@@ -112,9 +146,15 @@ public class WorkerClient(
 
         var profile = options.Profile;
         var resources = _sampler.Sample();
+
+        var capabilities = new List<CapabilityDto>(profile.Capabilities ?? []);
+        var advertised = Runner.AdvertisedCapability;
+        if (!capabilities.Any(c => string.Equals(c.Key, advertised.Key, StringComparison.OrdinalIgnoreCase)))
+            capabilities.Add(advertised);
+
         await SendAsync(stream, writeLock, MessageType.Register, new RegisterPayload(
             profile.NodeId, profile.DisplayName, Environment.MachineName, profile.Region,
-            resources.TotalCpuCores, resources.TotalRamMb, profile.Capabilities), timeout.Token);
+            resources.TotalCpuCores, resources.TotalRamMb, capabilities), timeout.Token);
 
         var reply = await TcpFrameCodec.ReadAsync(stream, timeout.Token)
             ?? throw new IOException("Connection closed before registration was acknowledged.");
@@ -133,7 +173,8 @@ public class WorkerClient(
         return ack;
     }
 
-    private async Task ReceiveLoopAsync(Stream stream, SemaphoreSlim writeLock, CancellationToken ct)
+    private async Task ReceiveLoopAsync(
+        Stream stream, SemaphoreSlim writeLock, ConcurrentDictionary<Task, byte> commands, CancellationToken ct)
     {
         while (await TcpFrameCodec.ReadAsync(stream, ct) is { } frame)
         {
@@ -143,6 +184,15 @@ public class WorkerClient(
                     var ping = frame.GetPayload<PingPayload>();
                     await SendAsync(stream, writeLock, MessageType.Pong,
                         new PongPayload(options.Profile.NodeId, ping.Nonce, ping.SentUnixMs), ct, frame.CorrelationId);
+                    break;
+                case MessageType.DeployWorkload:
+                    // Off the receive loop, so health probing never delays Ping/Pong.
+                    var deploy = frame.GetPayload<DeployWorkloadPayload>();
+                    Track(commands, HandleDeployAsync(stream, writeLock, deploy, frame.CorrelationId, ct));
+                    break;
+                case MessageType.StopWorkload:
+                    var stop = frame.GetPayload<StopWorkloadPayload>();
+                    Track(commands, HandleStopAsync(stream, writeLock, stop, frame.CorrelationId, ct));
                     break;
                 case MessageType.Error:
                     var error = frame.GetPayload<ErrorPayload>();
@@ -155,6 +205,57 @@ public class WorkerClient(
         }
     }
 
+    private async Task HandleDeployAsync(
+        Stream stream, SemaphoreSlim writeLock, DeployWorkloadPayload cmd, string? correlationId, CancellationToken ct)
+    {
+        WorkloadStartResult result;
+        try
+        {
+            result = await Runner.StartAsync(cmd, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _log($"Deploy of {cmd.InstanceId} failed: {ex.Message}");
+            result = new WorkloadStartResult(false, $"Failed to start workload: {ex.Message}");
+        }
+
+        await TrySendAsync(stream, writeLock, MessageType.DeployWorkloadAck,
+            new DeployWorkloadAckPayload(cmd.InstanceId, result.Accepted, result.Message, result.Host, result.Port, result.ProcessId),
+            ct, correlationId);
+    }
+
+    private async Task HandleStopAsync(
+        Stream stream, SemaphoreSlim writeLock, StopWorkloadPayload cmd, string? correlationId, CancellationToken ct)
+    {
+        try
+        {
+            await Runner.StopAsync(cmd.InstanceId, cmd.Reason, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _log($"Stop of {cmd.InstanceId} failed: {ex.Message}");
+        }
+
+        await TrySendAsync(stream, writeLock, MessageType.WorkloadStatus,
+            new WorkloadStatusPayload(cmd.InstanceId, options.Profile.NodeId, "Stopped", null, null, null, $"Stopped: {cmd.Reason}"),
+            ct, correlationId);
+    }
+
+    private Task ReportExitAsync(Stream stream, SemaphoreSlim writeLock, WorkloadExitedEvent ev, CancellationToken ct)
+    {
+        _log($"Workload {ev.InstanceId} exited unexpectedly: {ev.Message}");
+        return TrySendAsync(stream, writeLock, MessageType.WorkloadStatus,
+            new WorkloadStatusPayload(ev.InstanceId, options.Profile.NodeId, "Failed", null, null, null, ev.Message), ct);
+    }
+
     private async Task TelemetryLoopAsync(
         Stream stream, SemaphoreSlim writeLock, int intervalSeconds, CancellationToken ct)
     {
@@ -165,9 +266,30 @@ public class WorkerClient(
         {
             var sample = _sampler.Sample();
             await SendAsync(stream, writeLock, MessageType.Telemetry, new TelemetryPayload(
-                nodeId, sample.CpuUsagePercent, sample.UsedRamMb, sample.AvailableRamMb, 0), ct);
+                nodeId, sample.CpuUsagePercent, sample.UsedRamMb, sample.AvailableRamMb, Runner.ActiveCount), ct);
             await SendAsync(stream, writeLock, MessageType.Heartbeat,
                 new HeartbeatPayload(nodeId, (long)_uptime.Elapsed.TotalSeconds), ct);
+        }
+    }
+
+    private static void Track(ConcurrentDictionary<Task, byte> commands, Task task)
+    {
+        commands.TryAdd(task, 0);
+        _ = task.ContinueWith(t => commands.TryRemove(t, out _), TaskScheduler.Default);
+    }
+
+    // For background replies: a dropped connection is not an error worth surfacing.
+    private async Task TrySendAsync<T>(
+        Stream stream, SemaphoreSlim writeLock, MessageType type, T payload,
+        CancellationToken ct, string? correlationId = null)
+    {
+        try
+        {
+            await SendAsync(stream, writeLock, type, payload, ct, correlationId);
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            _log($"Could not send {type}: {ex.Message}");
         }
     }
 

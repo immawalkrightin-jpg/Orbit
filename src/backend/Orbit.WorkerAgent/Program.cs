@@ -1,6 +1,7 @@
 using System.Globalization;
 using Orbit.WorkerAgent.Config;
 using Orbit.WorkerAgent.Protocol;
+using Orbit.WorkerAgent.Runtime;
 
 string Setting(string option, string environmentVariable, string fallback)
 {
@@ -44,5 +45,7 @@ Console.CancelKeyPress += (_, e) =>
 };
 
 Console.WriteLine($"Orbit worker '{profile.NodeId}' -> {host}:{port} (profile: {profilePath})");
-await new WorkerClient(new WorkerClientOptions(host, port, profile)).RunAsync(cts.Token);
+// Disposed on exit, which also stops any workload processes still running.
+await using var runner = new LocalProcessWorkloadRunner(log: Console.WriteLine);
+await new WorkerClient(new WorkerClientOptions(host, port, profile), runner: runner).RunAsync(cts.Token);
 return 0;
