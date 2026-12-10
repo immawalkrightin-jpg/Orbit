@@ -4,8 +4,12 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Options;
 using Orbit.ControlPlane.Hubs;
+using Orbit.ControlPlane.Modules.Workloads;
 using Orbit.Contracts.Protocol;
 using Orbit.Domain.Nodes;
+using Orbit.Domain.Scheduling;
+using Orbit.Domain.Workloads;
+using Orbit.Infrastructure.Persistence;
 
 namespace Orbit.ControlPlane.Modules.Nodes;
 
@@ -13,7 +17,7 @@ public class WorkerTcpGatewayService(
     IServiceScopeFactory scopeFactory,
     IRealtimeBroadcaster broadcaster,
     IOptions<TcpGatewayOptions> options,
-    ILogger<WorkerTcpGatewayService> logger) : BackgroundService
+    ILogger<WorkerTcpGatewayService> logger) : BackgroundService, IWorkerCommandDispatcher
 {
     private const int MaxPendingPings = 32;
 
@@ -24,6 +28,26 @@ public class WorkerTcpGatewayService(
 
     public int BoundPort { get; private set; }
     public Task Ready => _ready.Task;
+
+    public bool IsNodeConnected(string nodeId) =>
+        _connections.TryGetValue(nodeId, out var connection) && connection.Registered;
+
+    public async Task<bool> TrySendAsync<T>(string nodeId, MessageType type, T payload, CancellationToken ct = default)
+    {
+        if (!_connections.TryGetValue(nodeId, out var connection) || !connection.Registered) return false;
+
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            await connection.SendAsync(type, payload);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            logger.LogInformation(ex, "Could not send {Type} to worker {NodeId}.", type, nodeId);
+            return false;
+        }
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -252,6 +276,7 @@ public class WorkerTcpGatewayService(
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
                 await MarkOnlineAsync(repo, nodeId, null, ct);
+                await RenewLeasesAsync(scope, nodeId, ct);
                 await BroadcastNodeAsync(repo, nodeId, ct);
                 break;
             }
@@ -272,8 +297,34 @@ public class WorkerTcpGatewayService(
                 var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
                 await repo.RecordTelemetryAsync(snapshot, ct: ct);
                 await MarkOnlineAsync(repo, nodeId, null, ct);
+                await RenewLeasesAsync(scope, nodeId, ct);
                 await broadcaster.BroadcastTelemetryUpdatedAsync(NodeMapper.ToSample(snapshot), ct);
                 await BroadcastNodeAsync(repo, nodeId, ct);
+                break;
+            }
+            case MessageType.DeployWorkloadAck:
+            {
+                var ack = frame.GetPayload<DeployWorkloadAckPayload>();
+                var status = !ack.Accepted
+                    ? DeploymentStatus.Failed
+                    : ack.Port.HasValue ? DeploymentStatus.Running : DeploymentStatus.Starting;
+                await ApplyInstanceUpdateAsync(connection, frame, ack.InstanceId, status,
+                    ack.Message, ack.Host, ack.Port, ack.ProcessId);
+                break;
+            }
+            case MessageType.WorkloadStatus:
+            {
+                var update = frame.GetPayload<WorkloadStatusPayload>();
+                if (!Enum.TryParse<DeploymentStatus>(update.Status, ignoreCase: true, out var status)
+                    || !Enum.IsDefined(status))
+                {
+                    await connection.SendAsync(MessageType.Error,
+                        new ErrorPayload("INVALID_STATUS", $"Unknown workload status '{update.Status}'."),
+                        frame.CorrelationId);
+                    break;
+                }
+                await ApplyInstanceUpdateAsync(connection, frame, update.InstanceId, status,
+                    update.Message, update.Host, update.Port, update.ProcessId);
                 break;
             }
             default:
@@ -282,6 +333,46 @@ public class WorkerTcpGatewayService(
                     new ErrorPayload("UNEXPECTED_MESSAGE", $"Unexpected message type {frame.Type}."), frame.CorrelationId);
                 break;
         }
+    }
+
+    // Optional dependency: Stage 1 tests don't register IWorkloadRepository.
+    private async Task RenewLeasesAsync(AsyncServiceScope scope, string nodeId, CancellationToken ct)
+    {
+        var workloadRepo = scope.ServiceProvider.GetService<IWorkloadRepository>();
+        if (workloadRepo is null) return;
+        await workloadRepo.RenewNodeLeasesAsync(nodeId, _options.LeaseTtl, ct);
+    }
+
+    private async Task ApplyInstanceUpdateAsync(
+        WorkerConnection connection, ProtocolEnvelope frame, string instanceId, DeploymentStatus status,
+        string message, string? host, int? port, int? processId)
+    {
+        var ct = connection.Token;
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var workloadRepo = scope.ServiceProvider.GetService<IWorkloadRepository>();
+        if (workloadRepo is null) return;
+
+        var current = await workloadRepo.GetDeploymentAsync(instanceId, ct);
+        if (current is null || current.NodeId != connection.NodeId)
+        {
+            // Also rejects a worker reporting on another node's instance.
+            await connection.SendAsync(MessageType.Error,
+                new ErrorPayload("UNKNOWN_INSTANCE", $"Instance '{instanceId}' is not assigned to this node."),
+                frame.CorrelationId);
+            return;
+        }
+
+        if (current.Status is DeploymentStatus.Stopped or DeploymentStatus.Failed)
+        {
+            logger.LogDebug("Ignoring {Status} for terminal instance {InstanceId}.", status, instanceId);
+            return;
+        }
+
+        var updated = await workloadRepo.UpdateInstanceStatusAsync(instanceId, status, message, host, port, processId, ct);
+        if (updated is null) return;
+
+        var name = (await workloadRepo.GetWorkloadAsync(updated.WorkloadId, ct))?.Name ?? updated.WorkloadId;
+        await broadcaster.BroadcastDeploymentUpdatedAsync(WorkloadMapper.ToDto(updated, name), ct);
     }
 
     private async Task MarkOnlineAsync(INodeRepository repo, string nodeId, double? rttMs, CancellationToken ct)

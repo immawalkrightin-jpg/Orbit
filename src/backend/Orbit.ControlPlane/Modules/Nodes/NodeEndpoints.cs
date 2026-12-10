@@ -28,7 +28,7 @@ public static class NodeEndpoints
 
         api.MapGet("/system/capabilities", () => new SystemCapabilitiesDto(Stage, new()
         {
-            ["infrastructure"] = true, ["workloads"] = false, ["routing"] = false,
+            ["infrastructure"] = true, ["workloads"] = true, ["routing"] = false,
             ["loadout"] = false, ["digitalTwin"] = false, ["mlops"] = false
         }));
 

@@ -11,4 +11,8 @@ public class TcpGatewayOptions
     public TimeSpan ReaperInterval { get; set; } = TimeSpan.FromSeconds(2);
     public TimeSpan DegradedAfter { get; set; } = TimeSpan.FromSeconds(6);
     public TimeSpan OfflineAfter { get; set; } = TimeSpan.FromSeconds(15);
+
+    // Stage 2: resource leases held by deployments; renewed on every worker heartbeat/telemetry.
+    public TimeSpan LeaseTtl { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan LeaseReaperInterval { get; set; } = TimeSpan.FromSeconds(5);
 }

@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
 Currently on: **Stage 2 (`v0.2-deploy`)** — Workload Studio, Deterministic Scheduler, Atomic Leases & Local Process Runner
-Last working checkpoint: **2A verified** (`Stage2_WorkloadScheduling` migration applied, 37/37 tests passing, Stage 1 gate 8/8 clean)
-Next up: **2B** — Control Plane deployment orchestrator, TCP command dispatch, lease reaper, REST/SignalR APIs
+Last working checkpoint: **2B verified** (42/42 tests passing, live Workload APIs verified on port `5080`)
+Next up: **2C** — Worker `IWorkloadRunner`, `LocalProcessWorkloadRunner`, and `DeployWorkload`/`StopWorkload` TCP handlers
 
 ---
 
@@ -77,12 +77,13 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Add Domain models (`WorkloadSpec`, `DeploymentInstance`, `ResourceLease`, `PlacementDecision`) + pure deterministic scheduler (`HardConstraintFilter`, `FirstFitStrategy`, `ResourceAwareStrategy`)
 - [x] Add EF Core SQLite mappings (`workload_specs`, `deployment_instances`, `resource_leases`, `placement_decisions`) + `IWorkloadRepository` with atomic lease acquisition + `Stage2_WorkloadScheduling` migration
 - [x] Unit tests for hard-constraint rejection reasons, strategy scoring, and concurrent exclusive-GPU lease race test (37/37 passing; Stage 1 verify 8/8 clean)
-- [ ] Commit 2A
+- [x] Commit 2A
 
 ### 2B — Control Plane Orchestration, TCP Dispatch, Lease Reaper & APIs
-- [ ] Extend `WorkerTcpGatewayService` to send `DeployWorkload`/`StopWorkload` commands and handle `DeployWorkloadAck`/`WorkloadStatus`
-- [ ] Add `LeaseReaperService` (expire leases on dead/offline nodes, release on stop/fail)
-- [ ] Add Workload/Deployment REST endpoints, SignalR `DeploymentUpdated` broadcast, and flip `features.workloads = true`
+- [x] Extend `WorkerTcpGatewayService` to send `DeployWorkload`/`StopWorkload` commands and handle `DeployWorkloadAck`/`WorkloadStatus` + lease renewals
+- [x] Add `LeaseReaperService` (expire leases on dead/offline nodes, release on stop/fail)
+- [x] Add Workload/Deployment REST endpoints, SignalR `DeploymentUpdated` broadcast, and flip `features.workloads = true` (42/42 tests passing; live REST smoke test passed)
+- [ ] Commit 2B
 
 ### 2C — Worker `IWorkloadRunner` & `LocalProcessWorkloadRunner`
 - [ ] Auto-advertise `runtime.process` capability on workers
@@ -162,3 +163,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Stage 1 (`v0.1-discovery`) verified end-to-end! Added `Orbit.DemoWorkload`, `scripts/dev-up.ps1`, `scripts/verify-stage-1.ps1`, `docs/architecture/worker-protocol.md`, and `README.md`. Caught and fixed PowerShell case-insensitive `$cp`/`$vite` variable collisions in the verify script; all 8/8 steps now pass cleanly.
 - **Dec 11:** Tagged `v0.1-discovery` cleanly on `main`. Starting Stage 2 (`v0.2-deploy`) using a Nomad-style pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` during dev, `DockerWorkloadRunner` plugged in for deployment). Also noted FPS walk-around controller for Stage 5's 3D digital twin.
 - **Dec 11:** Finished 2A — Stage 2 wire messages, workload/lease/decision models, deterministic scheduler (`FirstFit` + `ResourceAware`), atomic SQLite lease repository, `Stage2_WorkloadScheduling` migration, 37/37 tests passing, and Stage 1 regression gate still 8/8 green.
+- **Dec 11:** Finished 2B — `DeploymentOrchestrator`, `LeaseReaperService`, TCP command dispatch & ack/status handlers, and all 8 Workload/Deployment REST endpoints (`42/42` tests passing + live HTTP smoke test clean).

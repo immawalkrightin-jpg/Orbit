@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using Orbit.Contracts.Nodes;
+using Orbit.Contracts.Workloads;
 
 namespace Orbit.ControlPlane.Hubs;
 
@@ -13,4 +14,7 @@ public class SignalRRealtimeBroadcaster(IHubContext<OrbitHub> hub) : IRealtimeBr
 
     public Task BroadcastNodeEventLoggedAsync(NodeEventDto nodeEvent, CancellationToken ct = default) =>
         hub.Clients.All.SendAsync("NodeEventLogged", nodeEvent, ct);
+
+    public Task BroadcastDeploymentUpdatedAsync(DeploymentInstanceDto instance, CancellationToken ct = default) =>
+        hub.Clients.All.SendAsync("DeploymentUpdated", instance, ct);
 }

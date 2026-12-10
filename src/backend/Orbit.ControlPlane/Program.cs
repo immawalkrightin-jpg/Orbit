@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Nodes;
+using Orbit.ControlPlane.Modules.Workloads;
 using Orbit.Domain.Nodes;
 using Orbit.Domain.Scheduling;
 using Orbit.Domain.Workloads;
@@ -16,7 +17,7 @@ var connection = builder.Configuration.GetConnectionString("DefaultConnection")
 builder.Services.AddDbContext<OrbitDbContext>(o => o.UseSqlite(connection));
 builder.Services.AddScoped<INodeRepository, NodeRepository>();
 
-// Stage 2: workload scheduling (DI only; endpoints come later)
+// Stage 2: workload scheduling and deployment orchestration
 builder.Services.AddScoped<IWorkloadRepository, WorkloadRepository>();
 builder.Services.AddSingleton<ISchedulingStrategy, FirstFitStrategy>();
 builder.Services.AddSingleton<ISchedulingStrategy, ResourceAwareStrategy>();
@@ -34,7 +35,11 @@ builder.Services.Configure<TcpGatewayOptions>(builder.Configuration.GetSection(T
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IRealtimeBroadcaster, SignalRRealtimeBroadcaster>();
 builder.Services.AddSingleton<NodeHealthEvaluator>();
-builder.Services.AddHostedService<WorkerTcpGatewayService>();
+builder.Services.AddSingleton<WorkerTcpGatewayService>();
+builder.Services.AddSingleton<IWorkerCommandDispatcher>(sp => sp.GetRequiredService<WorkerTcpGatewayService>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<WorkerTcpGatewayService>());
+builder.Services.AddScoped<DeploymentOrchestrator>();
+builder.Services.AddHostedService<LeaseReaperService>();
 builder.Services.AddHostedService<HeartbeatReaperService>();
 
 var app = builder.Build();
@@ -56,5 +61,6 @@ app.UseSwaggerUI();
 app.UseCors();
 app.MapHub<OrbitHub>("/hubs/orbit");
 app.MapNodeEndpoints();
+app.MapWorkloadEndpoints();
 
 app.Run();
