@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
 Currently on: **Stage 2 (`v0.2-deploy`)** — Workload Studio, Deterministic Scheduler, Atomic Leases & Local Process Runner
-Last working checkpoint: **2C verified** (44/44 tests passing + live GPU scheduling → real process running on dynamic port → live `/work` 200 → exclusive GPU 409 contention → Stop & lease release → re-deploy)
-Next up: **2D** — Frontend Workload Deployment Studio, live Deployments table, and Scheduler Decision Trace viewer
+Last working checkpoint: **2D verified** (`tsc --noEmit && vite build` clean with 0 TS errors)
+Next up: **2E** — `scripts/verify-stage-2.ps1` cumulative gate, `dev-up.ps1` demo-workload build, `v0.2-deploy` bump & tag
 
 ---
 
@@ -89,12 +89,13 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Auto-advertise `runtime.process` capability on workers
 - [x] Implement `IWorkloadRunner` + `LocalProcessWorkloadRunner` (dynamic free port allocation, launch `Orbit.DemoWorkload`, `/health` readiness probe, clean stop + exit monitoring)
 - [x] Wire `DeployWorkload`/`StopWorkload` handlers into `WorkerClient` + tests (44/44 passing + live end-to-end GPU deploy/contention/stop/re-deploy verified)
-- [ ] Commit 2C
+- [x] Commit 2C
 
 ### 2D — Frontend Workload Deployment Studio & Decision Trace
-- [ ] Activate `Workloads` tab via `/api/system/capabilities`
-- [ ] Build Deployment Studio form + preset templates (General API, GPU Inference, High-Mem Batch)
-- [ ] Live Deployments table (assigned node, endpoint, lease TTL, Stop/Redeploy) + expandable Scheduler Decision Trace viewer
+- [x] Activate `Workloads` tab via `/api/system/capabilities`
+- [x] Build Deployment Studio form + preset templates (General API, GPU Inference, High-Mem Batch)
+- [x] Live Deployments table (assigned node, endpoint, lease TTL, Stop/Redeploy) + expandable Scheduler Decision Trace viewer (`npm run build` 0 TS errors)
+- [ ] Commit 2D
 
 ### 2E — Cumulative `verify-stage-2.ps1` & Tag `v0.2-deploy`
 - [ ] Cumulative verification script (all Stage 1 checks + GPU placement filtering, concurrent lease safety, live deployed `/work` check, teardown + lease release)
@@ -166,3 +167,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Finished 2A — Stage 2 wire messages, workload/lease/decision models, deterministic scheduler (`FirstFit` + `ResourceAware`), atomic SQLite lease repository, `Stage2_WorkloadScheduling` migration, 37/37 tests passing, and Stage 1 regression gate still 8/8 green.
 - **Dec 11:** Finished 2B — `DeploymentOrchestrator`, `LeaseReaperService`, TCP command dispatch & ack/status handlers, and all 8 Workload/Deployment REST endpoints (`42/42` tests passing + live HTTP smoke test clean).
 - **Dec 11:** Finished 2C — pluggable `IWorkloadRunner` + `LocalProcessWorkloadRunner` (44/44 tests passing). Live-tested full flow: GPU workload rejected A & C, landed on `worker-b-gpu`, spawned real `Orbit.DemoWorkload` serving `/work` 200 OK, blocked 2nd GPU deploy with 409 (`Exclusive GPU is already leased`), stopped & freed lease, and re-deployed cleanly. Note to revisit later: reconcile or stop running child workloads if a worker's TCP session drops mid-flight.
+- **Dec 11:** Finished 2D — Frontend Workload Deployment Studio (3 presets, strategy override, live SignalR `DeploymentUpdated` table with TTL countdown, and Scheduler Decision Trace panel for both 200 & 409 responses). `tsc --noEmit && vite build` passed cleanly on the first run.

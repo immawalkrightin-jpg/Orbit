@@ -262,3 +262,123 @@ select {
   .page { padding: 16px; }
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ======================================================================
+   Stage 2: Workloads
+   ====================================================================== */
+
+/* Sidebar tabs are buttons now. */
+button.tab {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: transparent; border: 0; font: inherit; font-weight: 500;
+}
+button.tab:hover { color: var(--text); }
+
+.pill.neutral { color: var(--text-muted); }
+.badge.ok { color: var(--good); }
+.badge.no { color: var(--bad); }
+.badge.win { color: var(--accent); }
+.small { font-size: 12px; }
+.empty { padding: 16px 0 4px; }
+
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.head-actions { display: flex; align-items: center; gap: 8px; }
+
+/* Buttons */
+.btn {
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.btn:hover:not(:disabled) { border-color: var(--text-dim); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.1); border-color: var(--accent); }
+.btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+.btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: var(--bad); }
+
+/* Banner */
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border-radius: var(--radius); border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent); font-weight: 500;
+}
+.banner span { color: var(--text); overflow-wrap: anywhere; }
+.banner.good { color: var(--good); }
+.banner.bad { color: var(--bad); }
+.banner.warn { color: var(--warn); }
+
+/* Deployment studio form */
+.studio-form { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.preset-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.preset {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
+  padding: 10px 12px; background: var(--bg); color: var(--text);
+  border: 1px dashed var(--border-strong); border-radius: 8px; font: inherit; cursor: pointer;
+}
+.preset:hover { border-color: var(--accent); }
+.preset .muted { font-size: 12px; font-family: var(--mono); }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field.wide { grid-column: 1 / -1; }
+.field > span { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.field select { max-width: none; padding: 7px 8px; font-size: 13px; }
+
+input[type='text'], input[type='number'] {
+  width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: 6px; padding: 7px 10px; font: inherit; font-size: 13px;
+}
+input[type='text']::placeholder { color: var(--text-dim); }
+input[type='checkbox'] { accent-color: var(--accent); }
+
+.check-row { display: flex; flex-wrap: wrap; gap: 18px; }
+.check { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); cursor: pointer; }
+.form-actions { display: flex; justify-content: flex-end; }
+
+/* Workload cards */
+.workload-grid { margin-top: 14px; }
+.workload-card { display: flex; flex-direction: column; gap: 12px; }
+.workload-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; }
+.workload-actions select { max-width: 150px; padding: 5px 8px; }
+
+/* Deployments table */
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; }
+.seg button {
+  background: transparent; color: var(--text-muted); border: 0; padding: 4px 12px;
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.seg button.on { background: var(--surface-2); color: var(--text); }
+
+.table-wrap { overflow-x: auto; margin-top: 12px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th {
+  text-align: left; font-size: 11px; font-weight: 500; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 10px; border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+.data-table td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.data-table .msg { color: var(--text-muted); max-width: 260px; overflow-wrap: anywhere; }
+.data-table a { color: var(--accent); text-decoration: none; margin-right: 10px; }
+.data-table a:hover { text-decoration: underline; }
+.endpoint, .lease { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.endpoint .small { flex-basis: 100%; }
+
+/* Decision trace */
+.trace { display: flex; flex-direction: column; gap: 12px; }
+.trace-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.trace-summary { color: var(--text); overflow-wrap: anywhere; }
+.trace-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.trace-node {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+}
+.trace-node.eligible { border-left: 3px solid var(--good); }
+.trace-node.rejected { border-left: 3px solid var(--bad); }
+.trace-node.winner {
+  border-color: var(--accent); border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.trace-node-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.trace-score { margin-left: auto; color: var(--teal); font-size: 12px; }
+.reasons { margin: 0; padding-left: 18px; color: #fca5a5; font-size: 13px; }
+.reasons li { margin: 2px 0; overflow-wrap: anywhere; }

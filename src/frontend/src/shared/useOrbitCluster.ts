@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
 import { fetchHealth, fetchNodeEvents, fetchNodes, fetchSystemCapabilities } from './api';
 import type {
-  ClusterSnapshotDto, ConnectionState, HealthDto, NodeEventDto, NodeSummaryDto,
+  ClusterSnapshotDto, ConnectionState, DeploymentInstanceDto, HealthDto, NodeEventDto, NodeSummaryDto,
   SystemCapabilitiesDto, TelemetrySampleDto,
 } from './types';
 
 export type TelemetryListener = (sample: TelemetrySampleDto) => void;
+export type DeploymentListener = (deployment: DeploymentInstanceDto) => void;
 
 const sortNodes = (list: NodeSummaryDto[]) => [...list].sort((a, b) => a.nodeId.localeCompare(b.nodeId));
 
@@ -28,11 +29,19 @@ export function useOrbitCluster() {
   const [capabilities, setCapabilities] = useState<SystemCapabilitiesDto | null>(null);
   const [syncCount, setSyncCount] = useState(0);
   const listeners = useRef(new Set<TelemetryListener>());
+  const deploymentListeners = useRef(new Set<DeploymentListener>());
 
   const subscribeTelemetry = useCallback((listener: TelemetryListener) => {
     listeners.current.add(listener);
     return () => {
       listeners.current.delete(listener);
+    };
+  }, []);
+
+  const subscribeDeployments = useCallback((listener: DeploymentListener) => {
+    deploymentListeners.current.add(listener);
+    return () => {
+      deploymentListeners.current.delete(listener);
     };
   }, []);
 
@@ -86,6 +95,8 @@ export function useOrbitCluster() {
     });
     connection.on('NodeEventLogged', (event: NodeEventDto) =>
       setEvents((prev) => (prev.some((e) => e.id === event.id) ? prev : [event, ...prev].slice(0, 100))));
+    connection.on('DeploymentUpdated', (deployment: DeploymentInstanceDto) =>
+      deploymentListeners.current.forEach((listener) => listener(deployment)));
     connection.onreconnecting(() => setConnectionState('Reconnecting'));
     connection.onreconnected(() => {
       setConnectionState('Connected');
@@ -137,7 +148,8 @@ export function useOrbitCluster() {
   }, []);
 
   return {
-    connectionState, nodes, events, latestSampleByNode, health, capabilities, syncCount, subscribeTelemetry,
+    connectionState, nodes, events, latestSampleByNode, health, capabilities, syncCount,
+    subscribeTelemetry, subscribeDeployments,
   };
 }
 

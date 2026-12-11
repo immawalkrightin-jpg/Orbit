@@ -1,22 +1,41 @@
+import { useState } from 'react';
 import { InfrastructurePage } from '../features/infrastructure/InfrastructurePage';
+import { WorkloadsPage } from '../features/workloads/WorkloadsPage';
 import { useOrbitCluster } from '../shared/useOrbitCluster';
 
-const TABS = [{ key: 'infrastructure', label: 'Infrastructure' }];
+const TABS = [
+  { key: 'infrastructure', label: 'Infrastructure' },
+  { key: 'workloads', label: 'Workloads' },
+];
 
 export default function App() {
+  // Lifted here so switching tabs never drops the SignalR connection.
   const cluster = useOrbitCluster();
   const { health, capabilities, connectionState, nodes } = cluster;
+  const [activeTab, setActiveTab] = useState('infrastructure');
   const online = nodes.filter((n) => n.status === 'Online').length;
   const healthTone = health?.status === 'Healthy' ? 'good' : 'bad';
   const liveTone = connectionState === 'Connected' ? 'good' : connectionState === 'Disconnected' ? 'bad' : 'warn';
+
+  const visibleTabs = TABS.filter((tab) =>
+    capabilities ? capabilities.features[tab.key] : tab.key === 'infrastructure');
+  const current = visibleTabs.some((tab) => tab.key === activeTab) ? activeTab : 'infrastructure';
 
   return (
     <div className="shell">
       <aside className="sidebar">
         <strong className="brand">Orbit</strong>
         <nav>
-          {TABS.filter((tab) => !capabilities || capabilities.features[tab.key]).map((tab) => (
-            <span key={tab.key} className="tab" aria-current="page">{tab.label}</span>
+          {visibleTabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              className="tab"
+              aria-current={tab.key === current ? 'page' : undefined}
+              onClick={() => setActiveTab(tab.key)}
+            >
+              {tab.label}
+            </button>
           ))}
         </nav>
         <span className="version">ORBIT v0.1-discovery</span>
@@ -29,7 +48,9 @@ export default function App() {
           <span className={`pill ${liveTone}`}>SignalR: {connectionState}</span>
           <span className="count num">{online} / {nodes.length} Online</span>
         </header>
-        <InfrastructurePage cluster={cluster} />
+        {current === 'workloads'
+          ? <WorkloadsPage cluster={cluster} />
+          : <InfrastructurePage cluster={cluster} />}
       </div>
     </div>
   );
