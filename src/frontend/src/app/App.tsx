@@ -40,7 +40,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v0.2-deploy'}`}</span>
+        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v0.3-router'}`}</span>
       </aside>
       <div className="main">
         <header className="topbar">

@@ -2,9 +2,9 @@
 
 ORBIT turns a group of ordinary machines (laptops on a LAN, lab PCs) into a small compute cluster with one control plane and a live dashboard.
 
-## Current scope: Stage 2 (`v0.2-deploy`)
+## Current scope: Stage 3 (`v0.3-router`)
 
-Stage 2 adds workload deployment on top of the Stage 1 cluster base:
+Stage 3 adds a traffic router on top of Stage 2 workload deployment and the Stage 1 cluster base:
 
 - Control Plane (ASP.NET Core): REST API, SignalR hub, TCP gateway on port `7100`.
 - Worker Agent: registers with a hardware/capability profile, sends heartbeats and telemetry, reconnects with backoff.
@@ -18,7 +18,19 @@ Stage 2 additions:
 - Exclusive GPU leases: a workload with `exclusiveGpu` holds the node's GPU lease until its instance stops, so a second exclusive deploy is rejected while the first is running.
 - Pluggable runtime: deployments go through `IWorkloadRunner`. The current implementation, `LocalProcessWorkloadRunner`, starts the workload artifact as a local process.
 
-Traffic routing (Stage 3), LOADOUT, 3D and Dockerfiles are not part of Stage 2.
+Stage 3 additions:
+
+- Reverse proxy: the Control Plane forwards `/route/{workloadName}/*` to a running instance of the named workload. Through the dashboard dev server the same path is available at `http://localhost:5173/route/{workloadName}/*`.
+- Response headers on every routed response: `X-Orbit-Target-Node`, `X-Orbit-Instance-Id`, `X-Orbit-Strategy`, `X-Orbit-Upstream-Ms` and `X-Orbit-Retries`.
+- Routing strategies, set per workload with `PUT /api/workloads/{id}/routing-policy` and a body such as `{"strategy":"InfrastructureAware"}`. The change applies to live traffic without a redeploy:
+  - `RoundRobin`: rotates across the running instances.
+  - `LeastConnections`: picks the instance with the fewest in-flight requests (tie-breaks by lower EWMA latency).
+  - `InfrastructureAware`: scores instances by weighted EWMA latency (50%), active connections (30%), and node CPU load (20%).
+- Active health prober: probes each running instance's `/health` every 3s (1.5s timeout) and only routes to passing instances.
+- Circuit breaker: opens for 10s after 3 consecutive failures (then allows one half-open probe), while idempotent requests (`GET`/`HEAD`/`OPTIONS`) transparently retry onto a healthy instance. Killing one of two instances mid-traffic produces 0% client errors in `verify-stage-3.ps1`.
+- Routing tab: shows per-workload routing policy and request and latency stats. Stats are also available at `GET /api/routing/stats` (optionally `?workloadId={id}`).
+
+LOADOUT (Stage 4), 3D and Dockerfiles are not part of Stage 3.
 
 Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-protocol.md).
 
@@ -29,7 +41,7 @@ src/backend/       Orbit.sln: Control Plane, Worker Agent, tests
 src/frontend/      Dashboard (Vite)
 deploy/worker-profiles/   Worker profiles (worker-a-general, worker-b-gpu, worker-c-highmem)
 workloads/orbit-demo-workload/   Demo workload (standalone, not in Orbit.sln)
-scripts/           dev-up.ps1, verify-stage-1.ps1, verify-stage-2.ps1
+scripts/           dev-up.ps1, verify-stage-1.ps1, verify-stage-2.ps1, verify-stage-3.ps1
 ```
 
 ## Prerequisites
@@ -88,6 +100,26 @@ Covers Stage 1 and Stage 2. Runs backend tests, the frontend build and the demo 
 - worker B goes `Offline` while A and C stay `Online`, then returns `Online` after restart
 
 Output format, fail-fast behaviour and cleanup match the Stage 1 script, plus any `Orbit.DemoWorkload` process is stopped on exit. Logs go to `%TEMP%\orbit-verify-stage2-logs`. Ports `5080`, `5173` and `7100` must be free. `scripts/verify-stage-1.ps1` is unchanged and still passes on its own.
+
+Note: `verify-stage-2.ps1` asserts the stage string `v0.2-deploy`, so it fails against a `v0.3-router` build at the capabilities step. Use `verify-stage-3.ps1`, which covers the same checks.
+
+### Stage 3 (cumulative)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-stage-3.ps1
+```
+
+Covers Stage 1, Stage 2 and Stage 3. Runs backend tests, the frontend build and the demo workload build, starts the full stack, then checks:
+
+- health and capabilities: stage `v0.3-router`, `infrastructure`, `workloads` and `routing` enabled
+- all three workers `Online` with RTT, `runtime.process` on all three, simulated `gpu.cuda` on worker B
+- Vite proxy for `/api/nodes`, `/api/workloads`, `/api/routing/stats` and the SignalR negotiate endpoint
+- Stage 2 scheduling: an exclusive-GPU workload (`verify-gpu-s3`) lands on `worker-b-gpu` and answers `/work`, a second deploy returns HTTP 409, stopping the instance releases the lease, and deleting the workload returns 204
+- routing: a 2-replica workload (`verify-route-s3`) gets 20 requests through `http://localhost:5173/route/verify-route-s3/work`; all return 200 with the `X-Orbit-*` headers, strategy `RoundRobin`, and each instance handles at least 8
+- live policy switch to `InfrastructureAware` via `PUT /api/workloads/{id}/routing-policy`, then one instance is killed by PID and the next 15 requests all return 200 from the surviving instance, and `/api/routing/stats?workloadId={id}` returns metrics
+- worker B goes `Offline` while A and C stay `Online`, then returns `Online` after restart
+
+Output format, fail-fast behaviour and cleanup match the Stage 2 script: test workloads are deleted, spawned process trees are killed, and stray `Orbit.DemoWorkload` processes are stopped on exit. Logs go to `%TEMP%\orbit-verify-stage3-logs`. Ports `5080`, `5173` and `7100` must be free. `scripts/verify-stage-1.ps1` and `scripts/verify-stage-2.ps1` are unchanged.
 
 ## Multi-laptop LAN demo
 
