@@ -5,6 +5,7 @@ using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Nodes;
 using Orbit.ControlPlane.Modules.Routing;
 using Orbit.ControlPlane.Modules.Workloads;
+using Orbit.Domain.Experiments;
 using Orbit.Domain.Nodes;
 using Orbit.Domain.Routing;
 using Orbit.Domain.Scheduling;
@@ -34,6 +35,9 @@ builder.Services.AddSingleton<InstanceMetricsTracker>();
 builder.Services.AddScoped<IRoutingPolicyRepository, RoutingPolicyRepository>();
 builder.Services.AddSingleton<TrafficRouterService>();
 builder.Services.AddHostedService<ActiveHealthProberService>();
+
+// Stage 4: LOADOUT experiments (repository only; runner + endpoints land in 4B)
+builder.Services.AddScoped<IExperimentRepository, ExperimentRepository>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

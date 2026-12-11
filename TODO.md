@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 3 complete (`v0.3-router`)** on `main`
-Last working checkpoint: **Stage 3 (`v0.3-router`)** — `scripts/verify-stage-3.ps1` passed 10/10 on first run (81/81 tests, frontend build, Stage 2 GPU scheduling/409/stop, 20/20 exact 10-10 RoundRobin `/route`, live switch to `InfrastructureAware`, kill-by-PID 15/15 0%-error failover, Stage 1 failover)
-Next up: Commit & tag `v0.3-router`, then start **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, fault injection & A/B benchmarking (Core MVP!)
+Currently on: **Stage 4 (`v0.4-loadout`)** — LOADOUT Load Generator, Fault Injection & A/B Benchmarking *(Core MVP)*
+Last working checkpoint: **4A verified** (`Stage4_LoadoutExperiments` migration generated, 86/86 tests passing, 0 warnings/errors)
+Next up: **4B** — Async LOADOUT load generator (`LoadoutRunnerService`), fault injector, REST/SignalR APIs, CSV export & loopback tests
 
 ---
 
@@ -13,7 +13,7 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] **Stage 1 (`v0.1-discovery`)** — Node discovery, raw TCP worker protocol, SQLite persistence, live web dashboard
 - [x] **Stage 2 (`v0.2-deploy`)** — Workload specs, deterministic scheduler, resource leases, running workloads via pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` now, `DockerWorkloadRunner` on deploy)
 - [x] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
-- [ ] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
+- [/] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
 - [ ] **Stage 5 (`v0.5-twin3d`)** — 3D digital twin in Three.js / R3F *(independent plugin — pause & check updates before starting 3D models)*
 - [ ] **Stage 6 (`v0.6-mlops`)** — Latency prediction model (Python / FastAPI / MLflow) plugged into scheduler with deterministic fallback *(independent plugin)*
 - [ ] **Stage 7 (`v1.0-polish`)** — Optional extras if time allows (NL-to-spec helper, multi-laptop LAN demo runbook, final report)
@@ -127,17 +127,31 @@ Keeping `main` only for finished, tested stages so we always have something demo
 ### 3D — Cumulative `verify-stage-3.ps1` & Tag `v0.3-router`
 - [x] Cumulative `scripts/verify-stage-3.ps1` passed 10/10 on first run (Stage 1 + 2 + 2-instance 10/10 `/route` distribution + live kill-by-PID 15/15 0%-error failover)
 - [x] Bump stage label to `v0.3-router`, fill in `LeastConnections` & prober/breaker details in `README.md`
-- [ ] Commit 3D and tag `v0.3-router` on `main`
+- [x] Commit 3D and tag `v0.3-router` on `main`
 
 ---
 
 ## Stage 4 — LOADOUT Benchmarking (`v0.4-loadout` — Core MVP)
 
-- [ ] `ExperimentRun` & `ExperimentSample` tables (keep sample schema clean for Stage 6 ML features)
-- [ ] Async load generator (configurable RPS, concurrency, duration, ramp-up) + scheduled node fault injection
-- [ ] Percentile stats (Avg, P50, P95, P99, RPS, error %, node balance) + CSV export & compare API
-- [ ] Frontend experiment builder + side-by-side strategy comparison charts
-- [ ] Cumulative `scripts/verify-stage-4.ps1`, merge, tag `v0.4-loadout`
+### 4A — Contracts, Models, Metrics Aggregator & Batched SQLite Repository
+- [x] Add `LoadoutDtos.cs` (`StartExperimentRequest`, `ExperimentRunDto`, `ExperimentProgressDto`, `ExperimentComparisonDto`)
+- [x] Add `ExperimentRun` & ML-ready `ExperimentSample` domain entities + pure `ExperimentMetricsCalculator` (Avg, P50, P95, P99, RPS, error %, node balance)
+- [x] Add `experiment_runs` & `experiment_samples` tables in `OrbitDbContext` + `IExperimentRepository` / `ExperimentRepository` (batched sample inserts for zero SQLite lock contention) + `Stage4_LoadoutExperiments` migration
+- [x] Unit tests for percentile/balance math and SQLite batch persistence + CSV formatter (86/86 passing)
+- [ ] Commit 4A
+
+### 4B — Async Load Generator, Fault Injector & LOADOUT REST/SignalR APIs
+- [ ] Implement `LoadoutRunnerService` (bounded-concurrency paced HTTP generator targeting `/route/{workloadName}/*`, ramp-up, optional mid-run instance fault injection, 500ms batched sample flushes, 1 Hz SignalR `ExperimentProgress`)
+- [ ] Add `LoadoutEndpoints` (`POST/GET /api/loadout/experiments`, `cancel`, `compare?ids=...`, `export.csv`) and flip `features.loadout = true`
+- [ ] Loopback load-generator integration test (pacing, cancellation, metrics accuracy, CSV output)
+
+### 4C — Frontend LOADOUT Builder, Live Progress & A/B Comparison Charts
+- [ ] Activate `LOADOUT` tab via `/api/system/capabilities`
+- [ ] Build Experiment Builder form, live SignalR progress bar/ticker, Experiment History table (with CSV download & multi-select), and side-by-side A/B comparison ECharts (Avg/P50/P95/P99, RPS/Error %, Per-Node share)
+
+### 4D — Cumulative `verify-stage-4.ps1` & Tag `v0.4-loadout` (Core MVP)
+- [ ] Cumulative verification script (Stage 1 + 2 + 3 + run two controlled LOADOUT benchmarks under different strategies, verify sample persistence, compare API, and CSV export)
+- [ ] Bump stage label to `v0.4-loadout`, update `README.md`, tag `v0.4-loadout`
 
 ---
 
@@ -190,3 +204,5 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Finished 3A — pure routing engine (`RoundRobin`, `LeastConnections`, `InfrastructureAware` EWMA), per-instance circuit breaker (`Closed -> Open -> HalfOpen`), and 200-sample P50/P95 metrics tracker (`79/79` tests passing).
 - **Dec 11:** Finished 3B + 3C — `Stage3_TrafficRouting` SQLite migration, pooled `SocketsHttpHandler` reverse proxy (`/route/{workloadName}/{**path}`), active `/health` prober, Routing UI tab with ECharts & Burst-10 tester (`81/81` backend tests + 0 TS errors). Live-verified 20/20 exact 10-10 RoundRobin spread through Vite `:5173/route`, live switch to `InfrastructureAware`, and killed one child workload by PID mid-traffic -> 15/15 HTTP 200 (0% errors).
 - **Dec 11:** Stage 3 (`v0.3-router`) verified end-to-end! `scripts/verify-stage-3.ps1` passed 10/10 on the first try (81/81 backend tests, frontend build, Stage 2 GPU scheduling + 409 contention, exact 10/10 RoundRobin `/route` split, live `InfrastructureAware` switch, kill-by-PID 15/15 0%-error failover, Stage 1 failover). Ready to tag `v0.3-router` and start Stage 4 (LOADOUT Core MVP).
+- **Dec 11:** Tagged `v0.3-router` cleanly on `main`. Starting Stage 4 (`v0.4-loadout`) — LOADOUT load generator, fault injection & A/B benchmarking with batched SQLite sample writes (keeps high-RPS runs lock-free and creates labeled datasets for Stage 6 ML).
+- **Dec 11:** Finished 4A — LOADOUT DTOs, `ExperimentRun`/`ExperimentSample` models, `ExperimentMetricsCalculator`, invariant ML-ready CSV formatter, batched SQLite `ExperimentRepository`, and `Stage4_LoadoutExperiments` migration (`86/86` tests passing).

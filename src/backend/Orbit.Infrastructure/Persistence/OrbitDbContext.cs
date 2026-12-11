@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Orbit.Domain.Experiments;
 using Orbit.Domain.Nodes;
 using Orbit.Domain.Routing;
 using Orbit.Domain.Workloads;
@@ -20,6 +21,10 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
     public DbSet<PlacementDecision> PlacementDecisions => Set<PlacementDecision>();
 
     public DbSet<WorkloadRoutingPolicy> RoutingPolicies => Set<WorkloadRoutingPolicy>();
+
+    // Stage 4: LOADOUT experiments
+    public DbSet<ExperimentRun> Experiments => Set<ExperimentRun>();
+    public DbSet<ExperimentSample> ExperimentSamples => Set<ExperimentSample>();
 
     // SQLite cannot ORDER BY DateTimeOffset, so timestamps are stored as UTC ticks.
     private sealed class UtcTicksConverter() : ValueConverter<DateTimeOffset, long>(
@@ -176,6 +181,68 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
             e.Property(x => x.DecidedAtUtc).HasColumnName("decided_at_utc");
             e.HasOne<WorkloadSpec>().WithMany().HasForeignKey(x => x.WorkloadId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.WorkloadId, x.DecidedAtUtc }).IsDescending(false, true);
+        });
+
+        // ---------------- Stage 4: LOADOUT experiments ----------------
+
+        model.Entity<ExperimentRun>(e =>
+        {
+            e.ToTable("experiment_runs");
+            e.HasKey(x => x.ExperimentId);
+            e.Property(x => x.ExperimentId).HasColumnName("experiment_id");
+            e.Property(x => x.Name).HasColumnName("name");
+            e.Property(x => x.WorkloadId).HasColumnName("workload_id");
+            e.Property(x => x.WorkloadName).HasColumnName("workload_name");
+            e.Property(x => x.SchedulingStrategy).HasColumnName("scheduling_strategy");
+            e.Property(x => x.RoutingStrategy).HasColumnName("routing_strategy");
+            e.Property(x => x.TargetRps).HasColumnName("target_rps");
+            e.Property(x => x.Concurrency).HasColumnName("concurrency");
+            e.Property(x => x.DurationSeconds).HasColumnName("duration_seconds");
+            e.Property(x => x.RampUpSeconds).HasColumnName("ramp_up_seconds");
+            e.Property(x => x.RequestPath).HasColumnName("request_path");
+            e.Property(x => x.InjectFaultAtSecond).HasColumnName("inject_fault_at_second");
+            e.Property(x => x.FaultInjected).HasColumnName("fault_injected");
+            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>();
+            e.Property(x => x.Message).HasColumnName("message");
+            e.Property(x => x.StartedAtUtc).HasColumnName("started_at_utc");
+            e.Property(x => x.CompletedAtUtc).HasColumnName("completed_at_utc");
+            e.Property(x => x.TotalRequests).HasColumnName("total_requests");
+            e.Property(x => x.SucceededRequests).HasColumnName("succeeded_requests");
+            e.Property(x => x.FailedRequests).HasColumnName("failed_requests");
+            e.Property(x => x.ErrorRatePercent).HasColumnName("error_rate_percent");
+            e.Property(x => x.AchievedRps).HasColumnName("achieved_rps");
+            e.Property(x => x.AvgLatencyMs).HasColumnName("avg_latency_ms");
+            e.Property(x => x.P50LatencyMs).HasColumnName("p50_latency_ms");
+            e.Property(x => x.P95LatencyMs).HasColumnName("p95_latency_ms");
+            e.Property(x => x.P99LatencyMs).HasColumnName("p99_latency_ms");
+            e.Property(x => x.NodeImbalanceStdDev).HasColumnName("node_imbalance_std_dev");
+            e.Property(x => x.NodeBreakdownJson).HasColumnName("node_breakdown_json");
+            e.HasOne<WorkloadSpec>().WithMany().HasForeignKey(x => x.WorkloadId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.StartedAtUtc).IsDescending();
+            e.HasIndex(x => new { x.WorkloadId, x.StartedAtUtc }).IsDescending(false, true);
+        });
+
+        model.Entity<ExperimentSample>(e =>
+        {
+            e.ToTable("experiment_samples");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.ExperimentId).HasColumnName("experiment_id");
+            e.Property(x => x.CapturedAtUtc).HasColumnName("captured_at_utc");
+            e.Property(x => x.NodeId).HasColumnName("node_id");
+            e.Property(x => x.InstanceId).HasColumnName("instance_id");
+            e.Property(x => x.NodeCpuPercent).HasColumnName("node_cpu_percent");
+            e.Property(x => x.NodeUsedRamMb).HasColumnName("node_used_ram_mb");
+            e.Property(x => x.NodeRttMs).HasColumnName("node_rtt_ms");
+            e.Property(x => x.TargetRps).HasColumnName("target_rps");
+            e.Property(x => x.Concurrency).HasColumnName("concurrency");
+            e.Property(x => x.LatencyMs).HasColumnName("latency_ms");
+            e.Property(x => x.UpstreamMs).HasColumnName("upstream_ms");
+            e.Property(x => x.HttpStatusCode).HasColumnName("http_status_code");
+            e.Property(x => x.Retries).HasColumnName("retries");
+            e.Property(x => x.Succeeded).HasColumnName("succeeded");
+            e.HasOne<ExperimentRun>().WithMany().HasForeignKey(x => x.ExperimentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ExperimentId, x.CapturedAtUtc });
         });
     }
 }

@@ -17,6 +17,211 @@ namespace Orbit.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.34");
 
+            modelBuilder.Entity("Orbit.Domain.Experiments.ExperimentRun", b =>
+                {
+                    b.Property<string>("ExperimentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("experiment_id");
+
+                    b.Property<double>("AchievedRps")
+                        .HasColumnType("REAL")
+                        .HasColumnName("achieved_rps");
+
+                    b.Property<double?>("AvgLatencyMs")
+                        .HasColumnType("REAL")
+                        .HasColumnName("avg_latency_ms");
+
+                    b.Property<long?>("CompletedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<int>("Concurrency")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("concurrency");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("duration_seconds");
+
+                    b.Property<double>("ErrorRatePercent")
+                        .HasColumnType("REAL")
+                        .HasColumnName("error_rate_percent");
+
+                    b.Property<long>("FailedRequests")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("failed_requests");
+
+                    b.Property<bool>("FaultInjected")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("fault_injected");
+
+                    b.Property<int?>("InjectFaultAtSecond")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("inject_fault_at_second");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("message");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NodeBreakdownJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("node_breakdown_json");
+
+                    b.Property<double?>("NodeImbalanceStdDev")
+                        .HasColumnType("REAL")
+                        .HasColumnName("node_imbalance_std_dev");
+
+                    b.Property<double?>("P50LatencyMs")
+                        .HasColumnType("REAL")
+                        .HasColumnName("p50_latency_ms");
+
+                    b.Property<double?>("P95LatencyMs")
+                        .HasColumnType("REAL")
+                        .HasColumnName("p95_latency_ms");
+
+                    b.Property<double?>("P99LatencyMs")
+                        .HasColumnType("REAL")
+                        .HasColumnName("p99_latency_ms");
+
+                    b.Property<int>("RampUpSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ramp_up_seconds");
+
+                    b.Property<string>("RequestPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("request_path");
+
+                    b.Property<string>("RoutingStrategy")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("routing_strategy");
+
+                    b.Property<string>("SchedulingStrategy")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("scheduling_strategy");
+
+                    b.Property<long>("StartedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("started_at_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<long>("SucceededRequests")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("succeeded_requests");
+
+                    b.Property<int>("TargetRps")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("target_rps");
+
+                    b.Property<long>("TotalRequests")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("total_requests");
+
+                    b.Property<string>("WorkloadId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workload_id");
+
+                    b.Property<string>("WorkloadName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workload_name");
+
+                    b.HasKey("ExperimentId");
+
+                    b.HasIndex("StartedAtUtc")
+                        .IsDescending();
+
+                    b.HasIndex("WorkloadId", "StartedAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("experiment_runs", (string)null);
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Experiments.ExperimentSample", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<long>("CapturedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("captured_at_utc");
+
+                    b.Property<int>("Concurrency")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("concurrency");
+
+                    b.Property<string>("ExperimentId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("experiment_id");
+
+                    b.Property<int>("HttpStatusCode")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("http_status_code");
+
+                    b.Property<string>("InstanceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("instance_id");
+
+                    b.Property<double>("LatencyMs")
+                        .HasColumnType("REAL")
+                        .HasColumnName("latency_ms");
+
+                    b.Property<double?>("NodeCpuPercent")
+                        .HasColumnType("REAL")
+                        .HasColumnName("node_cpu_percent");
+
+                    b.Property<string>("NodeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("node_id");
+
+                    b.Property<double?>("NodeRttMs")
+                        .HasColumnType("REAL")
+                        .HasColumnName("node_rtt_ms");
+
+                    b.Property<long?>("NodeUsedRamMb")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("node_used_ram_mb");
+
+                    b.Property<int>("Retries")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("retries");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("succeeded");
+
+                    b.Property<int>("TargetRps")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("target_rps");
+
+                    b.Property<double?>("UpstreamMs")
+                        .HasColumnType("REAL")
+                        .HasColumnName("upstream_ms");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExperimentId", "CapturedAtUtc");
+
+                    b.ToTable("experiment_samples", (string)null);
+                });
+
             modelBuilder.Entity("Orbit.Domain.Nodes.NodeCapability", b =>
                 {
                     b.Property<long>("Id")
@@ -427,6 +632,24 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("workload_specs", (string)null);
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Experiments.ExperimentRun", b =>
+                {
+                    b.HasOne("Orbit.Domain.Workloads.WorkloadSpec", null)
+                        .WithMany()
+                        .HasForeignKey("WorkloadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Experiments.ExperimentSample", b =>
+                {
+                    b.HasOne("Orbit.Domain.Experiments.ExperimentRun", null)
+                        .WithMany()
+                        .HasForeignKey("ExperimentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Orbit.Domain.Nodes.NodeCapability", b =>
