@@ -2,9 +2,9 @@
 
 ORBIT turns a group of ordinary machines (laptops on a LAN, lab PCs) into a small compute cluster with one control plane and a live dashboard.
 
-## Current scope: Stage 3 (`v0.3-router`)
+## Current scope: Stage 4 (`v0.4-loadout`) — Core MVP
 
-Stage 3 adds a traffic router on top of Stage 2 workload deployment and the Stage 1 cluster base:
+Stage 4 adds the LOADOUT load generator and A/B strategy benchmarking on top of the Stage 3 traffic router, Stage 2 workload deployment and the Stage 1 cluster base:
 
 - Control Plane (ASP.NET Core): REST API, SignalR hub, TCP gateway on port `7100`.
 - Worker Agent: registers with a hardware/capability profile, sends heartbeats and telemetry, reconnects with backoff.
@@ -30,7 +30,14 @@ Stage 3 additions:
 - Circuit breaker: opens for 10s after 3 consecutive failures (then allows one half-open probe), while idempotent requests (`GET`/`HEAD`/`OPTIONS`) transparently retry onto a healthy instance. Killing one of two instances mid-traffic produces 0% client errors in `verify-stage-3.ps1`.
 - Routing tab: shows per-workload routing policy and request and latency stats. Stats are also available at `GET /api/routing/stats` (optionally `?workloadId={id}`).
 
-LOADOUT (Stage 4), 3D and Dockerfiles are not part of Stage 3.
+Stage 4 additions:
+
+- LOADOUT load generator: `POST /api/loadout/experiments` starts an async run against `/route/{workloadName}/*` with bounded concurrency, linear ramp-up, and optional scheduled instance fault injection.
+- Persistence and live updates: samples are written in batches to SQLite (`experiment_runs`, `experiment_samples`), and a 1 Hz SignalR `ExperimentProgress` event reports progress while a run is active.
+- A/B comparison and export: `GET /api/loadout/compare?ids=...` returns runs side by side. `GET /api/loadout/experiments/{id}/export.csv` exports samples as ML-ready CSV (invariant culture), including host CPU, RAM and RTT plus load features (target RPS, concurrency) for Stage 6.
+- LOADOUT tab: experiment builder with 3 presets, live progress cards, history table, ECharts latency and balance comparison, and a baseline delta table.
+
+The 3D Digital Twin (Stage 5), the MLOps latency predictor (Stage 6) and the Docker runner are not part of Stage 4 yet.
 
 Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-protocol.md).
 
@@ -41,7 +48,7 @@ src/backend/       Orbit.sln: Control Plane, Worker Agent, tests
 src/frontend/      Dashboard (Vite)
 deploy/worker-profiles/   Worker profiles (worker-a-general, worker-b-gpu, worker-c-highmem)
 workloads/orbit-demo-workload/   Demo workload (standalone, not in Orbit.sln)
-scripts/           dev-up.ps1, verify-stage-1.ps1, verify-stage-2.ps1, verify-stage-3.ps1
+scripts/           dev-up.ps1, verify-stage-1.ps1, verify-stage-2.ps1, verify-stage-3.ps1, verify-stage-4.ps1
 ```
 
 ## Prerequisites
@@ -120,6 +127,27 @@ Covers Stage 1, Stage 2 and Stage 3. Runs backend tests, the frontend build and 
 - worker B goes `Offline` while A and C stay `Online`, then returns `Online` after restart
 
 Output format, fail-fast behaviour and cleanup match the Stage 2 script: test workloads are deleted, spawned process trees are killed, and stray `Orbit.DemoWorkload` processes are stopped on exit. Logs go to `%TEMP%\orbit-verify-stage3-logs`. Ports `5080`, `5173` and `7100` must be free. `scripts/verify-stage-1.ps1` and `scripts/verify-stage-2.ps1` are unchanged.
+
+Note: `verify-stage-3.ps1` asserts the stage string `v0.3-router`, so it fails against a `v0.4-loadout` build at the capabilities step. Use `verify-stage-4.ps1`, which covers the same checks.
+
+### Stage 4 (cumulative)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-stage-4.ps1
+```
+
+Covers Stage 1 through Stage 4 in 11 steps. Runs backend tests, the frontend build and the demo workload build, starts the full stack, then checks:
+
+- health and capabilities: stage `v0.4-loadout`, `infrastructure`, `workloads`, `routing` and `loadout` enabled
+- all three workers `Online` with RTT, `runtime.process` on all three, simulated `gpu.cuda` on worker B
+- Vite proxy for `/api/nodes`, `/api/workloads`, `/api/routing/stats`, `/api/loadout/experiments` and the SignalR negotiate endpoint
+- Stage 2 scheduling: an exclusive-GPU workload (`verify-gpu-s4`) lands on `worker-b-gpu` and answers `/work`, a second deploy returns HTTP 409, stopping the instance releases the lease, and deleting the workload returns 204
+- routing: a 2-replica workload (`verify-route-s4`) gets 20 requests through `http://localhost:5173/route/verify-route-s4/work`; all return 200 with the `X-Orbit-*` headers, strategy `RoundRobin`, and each instance handles at least 8
+- LOADOUT: two 4-second runs against `verify-route-s4` (`RoundRobin`, then `InfrastructureAware`, 20 RPS, concurrency 4) complete with 0 failed requests and a non-zero P95; `/api/loadout/compare` returns both runs in order; `export.csv` returns the expected header, at least 20 rows, and the run's `target_rps` and `concurrency`; both runs are deleted (204)
+- live policy switch to `InfrastructureAware`, then one instance is killed by PID and the next 15 requests all return 200 from the surviving instance, and `/api/routing/stats?workloadId={id}` returns metrics
+- worker B goes `Offline` while A and C stay `Online`, then returns `Online` after restart
+
+Output format, fail-fast behaviour and cleanup match the Stage 3 script: any remaining experiments and test workloads are deleted, spawned process trees are killed, and stray `Orbit.DemoWorkload` processes are stopped on exit. Logs go to `%TEMP%\orbit-verify-stage4-logs`. Ports `5080`, `5173` and `7100` must be free. `verify-stage-1.ps1`, `verify-stage-2.ps1` and `verify-stage-3.ps1` are unchanged.
 
 ## Multi-laptop LAN demo
 

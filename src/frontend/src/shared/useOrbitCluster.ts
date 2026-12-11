@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
 import { fetchHealth, fetchNodeEvents, fetchNodes, fetchSystemCapabilities } from './api';
 import type {
-  ClusterSnapshotDto, ConnectionState, DeploymentInstanceDto, HealthDto, NodeEventDto, NodeSummaryDto,
+  ClusterSnapshotDto, ConnectionState, DeploymentInstanceDto, ExperimentProgressDto, HealthDto, NodeEventDto,
+  NodeSummaryDto,
   RoutingSnapshotDto, SystemCapabilitiesDto, TelemetrySampleDto,
 } from './types';
 
 export type TelemetryListener = (sample: TelemetrySampleDto) => void;
 export type DeploymentListener = (deployment: DeploymentInstanceDto) => void;
 export type RoutingListener = (snapshot: RoutingSnapshotDto) => void;
+export type ExperimentProgressListener = (progress: ExperimentProgressDto) => void;
 
 const sortNodes = (list: NodeSummaryDto[]) => [...list].sort((a, b) => a.nodeId.localeCompare(b.nodeId));
 
@@ -32,6 +34,7 @@ export function useOrbitCluster() {
   const listeners = useRef(new Set<TelemetryListener>());
   const deploymentListeners = useRef(new Set<DeploymentListener>());
   const routingListeners = useRef(new Set<RoutingListener>());
+  const experimentListeners = useRef(new Set<ExperimentProgressListener>());
 
   const subscribeTelemetry = useCallback((listener: TelemetryListener) => {
     listeners.current.add(listener);
@@ -51,6 +54,13 @@ export function useOrbitCluster() {
     routingListeners.current.add(listener);
     return () => {
       routingListeners.current.delete(listener);
+    };
+  }, []);
+
+  const subscribeExperimentProgress = useCallback((listener: ExperimentProgressListener) => {
+    experimentListeners.current.add(listener);
+    return () => {
+      experimentListeners.current.delete(listener);
     };
   }, []);
 
@@ -108,6 +118,8 @@ export function useOrbitCluster() {
       deploymentListeners.current.forEach((listener) => listener(deployment)));
     connection.on('RoutingStatsUpdated', (snapshot: RoutingSnapshotDto) =>
       routingListeners.current.forEach((listener) => listener(snapshot)));
+    connection.on('ExperimentProgress', (progress: ExperimentProgressDto) =>
+      experimentListeners.current.forEach((listener) => listener(progress)));
     connection.onreconnecting(() => setConnectionState('Reconnecting'));
     connection.onreconnected(() => {
       setConnectionState('Connected');
@@ -160,7 +172,7 @@ export function useOrbitCluster() {
 
   return {
     connectionState, nodes, events, latestSampleByNode, health, capabilities, syncCount,
-    subscribeTelemetry, subscribeDeployments, subscribeRouting,
+    subscribeTelemetry, subscribeDeployments, subscribeRouting, subscribeExperimentProgress,
   };
 }
 

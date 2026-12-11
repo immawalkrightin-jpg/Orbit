@@ -7,7 +7,7 @@ namespace Orbit.ControlPlane.Modules.Nodes;
 
 public static class NodeEndpoints
 {
-    private const string Stage = "v0.3-router";
+    private const string Stage = "v0.4-loadout";
 
     public static void MapNodeEndpoints(this IEndpointRouteBuilder app)
     {

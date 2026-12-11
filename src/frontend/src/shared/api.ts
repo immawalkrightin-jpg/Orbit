@@ -1,7 +1,8 @@
 import type {
-  CreateWorkloadRequest, DeployWorkloadResponse, DeploymentInstanceDto, HealthDto, NodeDetailDto, NodeEventDto,
+  CreateWorkloadRequest, DeployWorkloadResponse, DeploymentInstanceDto, ExperimentComparisonDto, ExperimentRunDto,
+  HealthDto, NodeDetailDto, NodeEventDto,
   NodeSummaryDto, PlacementDecisionDto, RouteProbeResult, RoutingPolicyDto, RoutingSnapshotDto, RoutingStrategyName,
-  SchedulingStrategyName, SystemCapabilitiesDto, TelemetrySampleDto, WorkloadSummaryDto,
+  SchedulingStrategyName, StartExperimentRequest, SystemCapabilitiesDto, TelemetrySampleDto, WorkloadSummaryDto,
 } from './types';
 
 async function get<T>(url: string): Promise<T> {
@@ -130,3 +131,37 @@ export async function sendRoutedTestRequest(workloadName: string, path: string):
     };
   }
 }
+
+// ---------- Stage 4: LOADOUT experiments ----------
+const experimentUrl = (id: string) => `/api/loadout/experiments/${encodeURIComponent(id)}`;
+
+/** 202 Accepted carries the freshly created (Pending/Running) run. */
+export async function startExperiment(req: StartExperimentRequest): Promise<ExperimentRunDto> {
+  const response = await fetch('/api/loadout/experiments', { method: 'POST', ...jsonBody(req) });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as ExperimentRunDto;
+}
+
+export const fetchExperiments = (workloadId?: string, limit = 50) => {
+  const query = new URLSearchParams();
+  if (workloadId) query.set('workloadId', workloadId);
+  query.set('limit', String(limit));
+  return get<ExperimentRunDto[]>(`/api/loadout/experiments?${query.toString()}`);
+};
+
+export const fetchExperiment = (id: string) => get<ExperimentRunDto>(experimentUrl(id));
+
+export async function cancelExperiment(id: string): Promise<void> {
+  const response = await fetch(`${experimentUrl(id)}/cancel`, { method: 'POST' });
+  if (!response.ok) throw new Error(await errorMessage(response));
+}
+
+export async function deleteExperiment(id: string): Promise<void> {
+  const response = await fetch(experimentUrl(id), { method: 'DELETE' });
+  if (!response.ok && response.status !== 404) throw new Error(await errorMessage(response));
+}
+
+export const compareExperiments = (ids: string[]) =>
+  get<ExperimentComparisonDto>(`/api/loadout/compare?ids=${ids.map(encodeURIComponent).join(',')}`);
+
+export const experimentCsvUrl = (id: string) => `/api/loadout/experiments/${encodeURIComponent(id)}/export.csv`;

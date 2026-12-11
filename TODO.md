@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 4 (`v0.4-loadout`)** — LOADOUT Load Generator, Fault Injection & A/B Benchmarking *(Core MVP)*
-Last working checkpoint: **4B verified** (88/88 tests passing; live A/B benchmark proven — `InfrastructureAware` cut P95 from 47.1ms to 33.3ms and P99 from 124.8ms to 36.7ms vs `RoundRobin`, compare API & CSV export working)
-Next up: **4C** — Frontend LOADOUT Experiment Builder, live SignalR progress, Experiment History, and A/B Comparison ECharts
+Currently on: **Stage 4 (`v0.4-loadout`) — Core MVP COMPLETE** (paused before Stage 5 for 3D models update)
+Last working checkpoint: **Stage 4 verified** (`scripts/verify-stage-4.ps1` passed 11/11 — 88/88 tests, 80/80 A/B runs @ 19.8 RPS with 0% errors, compare API & ML-ready CSV verified)
+Next up: **Stage 5 (`v0.5-twin3d`)** — 3D Digital Twin (waiting on user update before starting)
 
 ---
 
@@ -13,7 +13,7 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] **Stage 1 (`v0.1-discovery`)** — Node discovery, raw TCP worker protocol, SQLite persistence, live web dashboard
 - [x] **Stage 2 (`v0.2-deploy`)** — Workload specs, deterministic scheduler, resource leases, running workloads via pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` now, `DockerWorkloadRunner` on deploy)
 - [x] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
-- [/] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
+- [x] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
 - [ ] **Stage 5 (`v0.5-twin3d`)** — 3D digital twin in Three.js / R3F *(independent plugin — pause & check updates before starting 3D models)*
 - [ ] **Stage 6 (`v0.6-mlops`)** — Latency prediction model (Python / FastAPI / MLflow) plugged into scheduler with deterministic fallback *(independent plugin)*
 - [ ] **Stage 7 (`v1.0-polish`)** — Optional extras if time allows (NL-to-spec helper, multi-laptop LAN demo runbook, final report)
@@ -144,16 +144,17 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Implement `LoadoutRunnerService` (bounded-concurrency paced HTTP generator targeting `/route/{workloadName}/*`, ramp-up, optional mid-run instance fault injection, 500ms batched sample flushes, 1 Hz SignalR `ExperimentProgress`)
 - [x] Add `LoadoutEndpoints` (`POST/GET /api/loadout/experiments`, `cancel`, `compare?ids=...`, `export.csv`) and flip `features.loadout = true`
 - [x] Loopback load-generator integration test + live A/B benchmark + CSV export verified (88/88 passing)
-- [ ] *(tiny 2-line fix folded into 4D)* Populate `TargetRps` & `Concurrency` on `ExperimentSample` in `LoadoutRunnerService.cs`
-- [ ] Commit 4B
+- [x] Populate `TargetRps` & `Concurrency` on `ExperimentSample` in `LoadoutRunnerService.cs`
+- [x] Commit 4B–4D (pending user commit & tag `v0.4-loadout`)
 
 ### 4C — Frontend LOADOUT Builder, Live Progress & A/B Comparison Charts
-- [ ] Activate `LOADOUT` tab via `/api/system/capabilities`
-- [ ] Build Experiment Builder form, live SignalR progress bar/ticker, Experiment History table (with CSV download & multi-select), and side-by-side A/B comparison ECharts (Avg/P50/P95/P99, RPS/Error %, Per-Node share)
+- [x] Activate `LOADOUT` tab via `/api/system/capabilities`
+- [x] Build Experiment Builder form, live SignalR progress bar/ticker, Experiment History table (with CSV download & multi-select), and side-by-side A/B comparison ECharts (Avg/P50/P95/P99, RPS/Error %, Per-Node share) (`npm run build` 0 TS errors)
 
 ### 4D — Cumulative `verify-stage-4.ps1` & Tag `v0.4-loadout` (Core MVP)
-- [ ] Cumulative verification script (Stage 1 + 2 + 3 + run two controlled LOADOUT benchmarks under different strategies, verify sample persistence, compare API, and CSV export)
-- [ ] Bump stage label to `v0.4-loadout`, update `README.md`, tag `v0.4-loadout`
+- [x] Cumulative verification script (`scripts/verify-stage-4.ps1` passed 11/11 — Stage 1 + 2 + 3 + 80/80 `RoundRobin` vs `InfrastructureAware` A/B runs @ 19.8 RPS, 0% errors, Compare API & 80-row ML CSV export with `target_rps`/`concurrency`)
+- [x] Bump stage label to `v0.4-loadout`, update `README.md`
+- [ ] Commit Stage 4 and tag `v0.4-loadout` on `main`
 
 ---
 
@@ -209,3 +210,5 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Tagged `v0.3-router` cleanly on `main`. Starting Stage 4 (`v0.4-loadout`) — LOADOUT load generator, fault injection & A/B benchmarking with batched SQLite sample writes (keeps high-RPS runs lock-free and creates labeled datasets for Stage 6 ML).
 - **Dec 11:** Finished 4A — LOADOUT DTOs, `ExperimentRun`/`ExperimentSample` models, `ExperimentMetricsCalculator`, invariant ML-ready CSV formatter, batched SQLite `ExperimentRepository`, and `Stage4_LoadoutExperiments` migration (`86/86` tests passing).
 - **Dec 11:** Finished 4B — async LOADOUT load generator, scheduled fault injector, 500ms batched SQLite flushes, SignalR `ExperimentProgress`, compare & CSV export endpoints (`88/88` tests passing). Live A/B run on 2 instances showed `RoundRobin` (P95 47.1ms, P99 124.8ms, imbalance 0.67) vs `InfrastructureAware` (P95 33.3ms, P99 36.7ms, imbalance 12.86), 0% errors. Caught `TargetRps`/`Concurrency` missing from sample initializer (folding into 4D).
+- **Dec 11:** Finished 4C — LOADOUT frontend tab (builder with 3 presets, live SignalR progress cards, history table with CSV link & multi-select, ECharts latency/balance comparison + baseline delta table). Fixed 4 TS errors + 3 DTO mismatches (`nodeBreakdown`, `liveP95LatencyMs`, `hasMetrics`), `tsc --noEmit && vite build` clean.
+- **Dec 11:** Stage 4 (`v0.4-loadout` — Core MVP) verified end-to-end! `scripts/verify-stage-4.ps1` passed 11/11 (`88/88` backend tests, Vite build, Stage 1–3 checks, plus `RoundRobin` vs `InfrastructureAware` 80/80 runs @ 19.8 RPS with 0% errors, Compare API, and 80-row ML-ready CSV export with `target_rps`/`concurrency` fixed). Pausing right before Stage 5 to sync on 3D models.

@@ -363,7 +363,9 @@ public sealed class LoadoutRunnerService : IDisposable
                 Succeeded = ok,
                 NodeCpuPercent = cpu,
                 NodeUsedRamMb = ram,
-                NodeRttMs = rtt
+                NodeRttMs = rtt,
+                TargetRps = run.TargetRps,
+                Concurrency = run.Concurrency
             };
             pendingBatch.Enqueue(sample);
             allSamples.Add(sample);

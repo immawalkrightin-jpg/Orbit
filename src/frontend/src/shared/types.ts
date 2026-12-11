@@ -186,3 +186,71 @@ export interface RouteProbeResult {
   clientMs: number;
   error: string | null;
 }
+
+// ---------- Stage 4: LOADOUT experiments ----------
+export type ExperimentStatus = 'Pending' | 'Running' | 'Completed' | 'Cancelled' | 'Failed';
+
+export interface StartExperimentRequest {
+  name: string;
+  workloadId: string;
+  routingStrategy: RoutingStrategyName | null;
+  targetRps: number;
+  concurrency: number;
+  durationSeconds: number;
+  rampUpSeconds: number;
+  requestPath: string;
+  injectFaultAtSecond: number | null;
+}
+export interface NodeShareDto {
+  nodeId: string;
+  requests: number;
+  errors: number;
+  avgLatencyMs: number | null;
+}
+export interface ExperimentSummaryMetricsDto {
+  totalRequests: number;
+  succeededRequests: number;
+  failedRequests: number;
+  errorRatePercent: number;
+  achievedRps: number;
+  avgLatencyMs: number | null;
+  p50LatencyMs: number | null;
+  p95LatencyMs: number | null;
+  p99LatencyMs: number | null;
+  nodeImbalanceStdDev: number | null;
+  nodeBreakdown: NodeShareDto[];
+}
+export interface ExperimentRunDto {
+  experimentId: string;
+  name: string;
+  workloadId: string;
+  workloadName: string;
+  schedulingStrategy: string;
+  routingStrategy: string;
+  targetRps: number;
+  concurrency: number;
+  durationSeconds: number;
+  rampUpSeconds: number;
+  requestPath: string;
+  injectFaultAtSecond: number | null;
+  faultInjected: boolean;
+  status: ExperimentStatus;
+  message: string;
+  startedAtUtc: string;
+  completedAtUtc: string | null;
+  metrics: ExperimentSummaryMetricsDto;
+}
+export interface ExperimentProgressDto {
+  experimentId: string;
+  status: ExperimentStatus;
+  elapsedSeconds: number;
+  durationSeconds: number;
+  completedRequests: number;
+  failedRequests: number;
+  currentRps: number;
+  liveP95LatencyMs: number | null;
+  faultInjected: boolean;
+}
+export interface ExperimentComparisonDto {
+  runs: ExperimentRunDto[];
+}
