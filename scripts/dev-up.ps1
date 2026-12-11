@@ -1,4 +1,4 @@
-# Starts the full ORBIT Stage 1 dev stack: Control Plane, 3 worker agents, Vite.
+# Starts the full ORBIT dev stack: Control Plane, 3 worker agents, Vite.
 # Compatible with Windows PowerShell 5.1.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/dev-up.ps1
@@ -60,6 +60,21 @@ function Stop-Tracked($Entry) {
     }
 }
 
+function Stop-StrayWorkloads {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        foreach ($stray in @(Get-Process -Name 'Orbit.DemoWorkload' -ErrorAction SilentlyContinue)) {
+            & taskkill.exe /PID $stray.Id /T /F *> $null
+            Write-Host ("  stopped stray Orbit.DemoWorkload (PID {0})" -f $stray.Id)
+        }
+    } catch {
+        Write-Host ("  could not stop stray workloads: {0}" -f $_.Exception.Message)
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 function Test-HttpOk([string]$Url) {
     try {
         $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2
@@ -99,6 +114,10 @@ try {
     Write-Host 'Building src/backend/Orbit.sln ...'
     & dotnet build src/backend/Orbit.sln --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE" }
+
+    Write-Host 'Building workloads/orbit-demo-workload ...'
+    & dotnet build workloads/orbit-demo-workload/Orbit.DemoWorkload.csproj --verbosity minimal
+    if ($LASTEXITCODE -ne 0) { throw "demo workload build failed with exit code $LASTEXITCODE" }
 
     $cpDir = Join-Path $RepoRoot 'src\backend\Orbit.ControlPlane'
     $cpExe = Resolve-BuildExe $cpDir 'Orbit.ControlPlane.exe'
@@ -147,4 +166,5 @@ try {
         }
     }
 }
+Stop-StrayWorkloads
 exit $exitCode
