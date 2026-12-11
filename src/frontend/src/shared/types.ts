@@ -140,3 +140,49 @@ export interface DeployWorkloadResponse {
   decision: PlacementDecisionDto;
   instance: DeploymentInstanceDto | null;
 }
+
+// ---------- Stage 3: traffic routing ----------
+export type RoutingStrategyName = 'RoundRobin' | 'LeastConnections' | 'InfrastructureAware';
+export type CircuitState = 'Closed' | 'Open' | 'HalfOpen';
+
+export interface RoutingPolicyDto {
+  workloadId: string;
+  workloadName: string;
+  strategy: RoutingStrategyName;
+  updatedAtUtc: string;
+}
+export interface InstanceRoutingStatsDto {
+  instanceId: string;
+  workloadId: string;
+  nodeId: string;
+  endpoint: string;
+  circuitState: CircuitState;
+  healthy: boolean;
+  activeConnections: number;
+  totalRequests: number;
+  totalErrors: number;
+  ewmaLatencyMs: number | null;
+  p50LatencyMs: number | null;
+  p95LatencyMs: number | null;
+  lastProbedUtc: string | null;
+}
+export interface RoutingSnapshotDto {
+  workloadId: string;
+  workloadName: string;
+  strategy: RoutingStrategyName;
+  instances: InstanceRoutingStatsDto[];
+}
+
+/** Client-side result of one request sent through /route (never an exception, even for 5xx or network errors). */
+export interface RouteProbeResult {
+  id: number;
+  sentAtMs: number;
+  status: number; // 0 = network failure
+  targetNode: string | null;
+  instanceId: string | null;
+  strategy: string | null;
+  upstreamMs: string | null;
+  retries: number | null;
+  clientMs: number;
+  error: string | null;
+}

@@ -11,6 +11,7 @@ export default defineConfig({
     proxy: {
       '/api': { target, changeOrigin: true },
       '/hubs': { target, ws: true, changeOrigin: true },
+      '/route': { target, changeOrigin: true },
     },
   },
 });

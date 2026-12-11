@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Orbit.Domain.Nodes;
+using Orbit.Domain.Routing;
 using Orbit.Domain.Workloads;
 
 namespace Orbit.Infrastructure.Persistence;
@@ -17,6 +18,8 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
     public DbSet<DeploymentInstance> Deployments => Set<DeploymentInstance>();
     public DbSet<ResourceLease> Leases => Set<ResourceLease>();
     public DbSet<PlacementDecision> PlacementDecisions => Set<PlacementDecision>();
+
+    public DbSet<WorkloadRoutingPolicy> RoutingPolicies => Set<WorkloadRoutingPolicy>();
 
     // SQLite cannot ORDER BY DateTimeOffset, so timestamps are stored as UTC ticks.
     private sealed class UtcTicksConverter() : ValueConverter<DateTimeOffset, long>(
@@ -147,6 +150,16 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
             e.HasIndex(x => x.InstanceId).IsUnique();
             e.HasOne<WorkerNode>().WithMany().HasForeignKey(x => x.NodeId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.NodeId, x.IsActive, x.ExpiresAtUtc });
+        });
+
+        model.Entity<WorkloadRoutingPolicy>(e =>
+        {
+            e.ToTable("workload_routing_policies");
+            e.HasKey(x => x.WorkloadId);
+            e.Property(x => x.WorkloadId).HasColumnName("workload_id");
+            e.Property(x => x.Strategy).HasColumnName("strategy");
+            e.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+            e.HasOne<WorkloadSpec>().WithMany().HasForeignKey(x => x.WorkloadId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<PlacementDecision>(e =>

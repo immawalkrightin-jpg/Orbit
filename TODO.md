@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
 Currently on: **Stage 3 (`v0.3-router`)** — Custom L7 Reverse-Proxy Traffic Router
-Last working checkpoint: **3A verified** (79/79 tests passing — RoundRobin, LeastConnections, InfrastructureAware EWMA, circuit breaker, P50/P95 metrics)
-Next up: **3B** — Custom L7 Reverse Proxy (`SocketsHttpHandler`), active `/health` prober, failover retries, SQLite routing policy persistence & failover integration tests
+Last working checkpoint: **3B + 3C verified** (`Stage3_TrafficRouting` migration applied, 81/81 tests passing, frontend build 0 TS errors, live 2-instance 10/10 RoundRobin + kill-by-PID 15/15 0%-error failover proven!)
+Next up: **3D** — Cumulative `scripts/verify-stage-3.ps1`, `v0.3-router` release bump, README update & tag
 
 ---
 
@@ -111,17 +111,18 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Implement pure `IRoutingStrategy` (`RoundRobin`, `LeastConnections`, `InfrastructureAware`) + `TrafficRouterSelector`
 - [x] Implement thread-safe `InstanceCircuitBreaker` (`Closed -> Open -> HalfOpen`) and `InstanceMetricsTracker` (EWMA latency, P50/P95, active connections, error counters)
 - [x] Unit tests covering all 3 strategies, circuit-breaker state machine, and latency percentiles (79/79 passing)
-- [ ] Commit 3A
+- [x] Commit 3A
 
 ### 3B — Custom L7 Reverse Proxy, Active Health Prober & Routing APIs
-- [ ] Persist `WorkloadRoutingPolicy` (`workload_routing_policies`) + `Stage3_TrafficRouting` SQLite migration
-- [ ] Implement `TrafficRouterService` (`SocketsHttpHandler` pooling, `/route/{workloadName}/{**path}`, `X-Orbit-*` headers, idempotent failover retry)
-- [ ] Implement `ActiveHealthProberService` (3s `/health` probing), SignalR `RoutingStatsUpdated` push, and `RoutingEndpoints` (`features.routing = true`)
-- [ ] Integration failover test proving circuit opening and 0% error rate across healthy upstream
+- [x] Persist `WorkloadRoutingPolicy` (`workload_routing_policies`) + `Stage3_TrafficRouting` SQLite migration
+- [x] Implement `TrafficRouterService` (`SocketsHttpHandler` pooling, `/route/{workloadName}/{**path}`, `X-Orbit-*` headers, idempotent failover retry)
+- [x] Implement `ActiveHealthProberService` (3s `/health` probing), SignalR `RoutingStatsUpdated` push, and `RoutingEndpoints` (`features.routing = true`)
+- [x] Integration failover test proving circuit opening and 0% error rate across healthy upstream (81/81 tests passing)
 
 ### 3C — Frontend Traffic Routing Panel
-- [ ] Proxy `/route` in `vite.config.ts` and activate `Routing` tab via `/api/system/capabilities`
-- [ ] Build live policy switcher, ECharts traffic share & latency charts, circuit/probe table, and "Send Test Request / Burst 10" `X-Orbit-*` header inspector
+- [x] Proxy `/route` in `vite.config.ts` and activate `Routing` tab via `/api/system/capabilities`
+- [x] Build live policy switcher, ECharts traffic share & latency charts, circuit/probe table, and "Send Test Request / Burst 10" `X-Orbit-*` header inspector (`npm run build` 0 TS errors; live 2-instance `/route` + kill-by-PID failover verified)
+- [ ] Commit 3B + 3C
 
 ### 3D — Cumulative `verify-stage-3.ps1` & Tag `v0.3-router`
 - [ ] Cumulative verification script (Stage 1 + 2 + 2-instance `/route` distribution + live kill-by-PID mid-traffic failover asserting 0% errors)
@@ -186,3 +187,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Stage 2 (`v0.2-deploy`) verified end-to-end! `scripts/verify-stage-2.ps1` passed 10/10 on the first try (44/44 backend tests, frontend build, GPU scheduling onto `worker-b-gpu`, live `/work` 200, 409 exclusive-GPU contention, stop + lease release + re-deploy, and Stage 1 failover). Ready to tag `v0.2-deploy` and move to Stage 3 (custom L7 Reverse Proxy).
 - **Dec 11:** Tagged `v0.2-deploy` cleanly on `main`. Starting Stage 3 (`v0.3-router`) — building the custom L7 reverse-proxy traffic router in 4 slices (`3A`–`3D`).
 - **Dec 11:** Finished 3A — pure routing engine (`RoundRobin`, `LeastConnections`, `InfrastructureAware` EWMA), per-instance circuit breaker (`Closed -> Open -> HalfOpen`), and 200-sample P50/P95 metrics tracker (`79/79` tests passing).
+- **Dec 11:** Finished 3B + 3C — `Stage3_TrafficRouting` SQLite migration, pooled `SocketsHttpHandler` reverse proxy (`/route/{workloadName}/{**path}`), active `/health` prober, Routing UI tab with ECharts & Burst-10 tester (`81/81` backend tests + 0 TS errors). Live-verified 20/20 exact 10-10 RoundRobin spread through Vite `:5173/route`, live switch to `InfrastructureAware`, and killed one child workload by PID mid-traffic -> 15/15 HTTP 200 (0% errors).

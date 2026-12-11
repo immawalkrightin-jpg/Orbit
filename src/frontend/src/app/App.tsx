@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { InfrastructurePage } from '../features/infrastructure/InfrastructurePage';
+import { RoutingPage } from '../features/routing/RoutingPage';
 import { WorkloadsPage } from '../features/workloads/WorkloadsPage';
 import { useOrbitCluster } from '../shared/useOrbitCluster';
 
 const TABS = [
   { key: 'infrastructure', label: 'Infrastructure' },
   { key: 'workloads', label: 'Workloads' },
+  { key: 'routing', label: 'Routing' },
 ];
 
 export default function App() {
@@ -48,9 +50,9 @@ export default function App() {
           <span className={`pill ${liveTone}`}>SignalR: {connectionState}</span>
           <span className="count num">{online} / {nodes.length} Online</span>
         </header>
-        {current === 'workloads'
-          ? <WorkloadsPage cluster={cluster} />
-          : <InfrastructurePage cluster={cluster} />}
+        {current === 'workloads' && <WorkloadsPage cluster={cluster} />}
+        {current === 'routing' && <RoutingPage cluster={cluster} />}
+        {current === 'infrastructure' && <InfrastructurePage cluster={cluster} />}
       </div>
     </div>
   );

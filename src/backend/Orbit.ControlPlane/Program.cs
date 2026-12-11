@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Nodes;
+using Orbit.ControlPlane.Modules.Routing;
 using Orbit.ControlPlane.Modules.Workloads;
 using Orbit.Domain.Nodes;
 using Orbit.Domain.Routing;
@@ -30,6 +31,9 @@ builder.Services.AddSingleton<IRoutingStrategy, InfrastructureAwareEwmaStrategy>
 builder.Services.AddSingleton<TrafficRouterSelector>();
 builder.Services.AddSingleton(_ => new InstanceCircuitBreaker());
 builder.Services.AddSingleton<InstanceMetricsTracker>();
+builder.Services.AddScoped<IRoutingPolicyRepository, RoutingPolicyRepository>();
+builder.Services.AddSingleton<TrafficRouterService>();
+builder.Services.AddHostedService<ActiveHealthProberService>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -38,7 +42,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins("http://localhost:5173", "http://localhost:3000")
     .AllowAnyHeader()
     .AllowAnyMethod()
-    .AllowCredentials()));
+    .AllowCredentials()
+    .WithExposedHeaders("X-Orbit-Target-Node", "X-Orbit-Instance-Id", "X-Orbit-Strategy", "X-Orbit-Upstream-Ms", "X-Orbit-Retries")));
 builder.Services.Configure<TcpGatewayOptions>(builder.Configuration.GetSection(TcpGatewayOptions.SectionName));
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IRealtimeBroadcaster, SignalRRealtimeBroadcaster>();
@@ -70,5 +75,6 @@ app.UseCors();
 app.MapHub<OrbitHub>("/hubs/orbit");
 app.MapNodeEndpoints();
 app.MapWorkloadEndpoints();
+app.MapRoutingEndpoints();
 
 app.Run();

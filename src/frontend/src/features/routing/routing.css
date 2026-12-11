@@ -1,0 +1,37 @@
+/* ======================================================================
+   Stage 3: Traffic routing (imported by RoutingPage; uses tokens from styles.css)
+   ====================================================================== */
+
+.badge.warn { color: var(--warn); }
+
+.policy-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; }
+.policy-bar .field select { max-width: 240px; padding: 7px 8px; }
+.policy-bar .seg button { padding: 6px 12px; }
+.policy-bar .seg button:disabled { cursor: not-allowed; opacity: 0.6; }
+.proxy-url { margin-left: auto; min-width: 0; }
+.proxy-url code { color: var(--teal); overflow-wrap: anywhere; padding: 6px 0; }
+
+.charts-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.charts-row .chart-box { background: var(--surface); }
+.charts-row .chart { height: 240px; }
+
+.tester { display: flex; flex-direction: column; gap: 12px; }
+.tester-path { max-width: 520px; }
+.tester-path input { font-family: var(--mono); }
+
+.probe-log { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.probe-row {
+  display: grid; grid-template-columns: 70px 1fr 1fr 1.3fr 1fr 70px 90px; gap: 10px; align-items: center;
+  padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; min-width: 640px;
+}
+.probe-row:last-child { border-bottom: 0; }
+.probe-head {
+  position: sticky; top: 0; background: var(--surface-2); z-index: 1;
+  font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;
+}
+.retry-hot { color: var(--warn); font-weight: 700; }
+
+@media (max-width: 1100px) {
+  .charts-row { grid-template-columns: minmax(0, 1fr); }
+  .proxy-url { margin-left: 0; }
+}

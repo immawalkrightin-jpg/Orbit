@@ -1,7 +1,7 @@
 import type {
   CreateWorkloadRequest, DeployWorkloadResponse, DeploymentInstanceDto, HealthDto, NodeDetailDto, NodeEventDto,
-  NodeSummaryDto, PlacementDecisionDto, SchedulingStrategyName, SystemCapabilitiesDto, TelemetrySampleDto,
-  WorkloadSummaryDto,
+  NodeSummaryDto, PlacementDecisionDto, RouteProbeResult, RoutingPolicyDto, RoutingSnapshotDto, RoutingStrategyName,
+  SchedulingStrategyName, SystemCapabilitiesDto, TelemetrySampleDto, WorkloadSummaryDto,
 } from './types';
 
 async function get<T>(url: string): Promise<T> {
@@ -82,3 +82,51 @@ export async function stopDeployment(instanceId: string): Promise<DeploymentInst
 /** Timestamps without a zone suffix are UTC, not browser-local time. */
 export const utcMs = (value: string) =>
   Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(value) ? value : `${value}Z`);
+
+// ---------- Stage 3: traffic routing ----------
+export const fetchRoutingPolicies = () => get<RoutingPolicyDto[]>('/api/routing/policies');
+
+export const fetchRoutingStats = (workloadId?: string) =>
+  get<RoutingSnapshotDto[]>(
+    workloadId ? `/api/routing/stats?workloadId=${encodeURIComponent(workloadId)}` : '/api/routing/stats',
+  );
+
+export async function updateRoutingPolicy(
+  workloadId: string, strategy: RoutingStrategyName,
+): Promise<RoutingPolicyDto> {
+  const response = await fetch(`${workloadUrl(workloadId)}/routing-policy`, { method: 'PUT', ...jsonBody({ strategy }) });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as RoutingPolicyDto;
+}
+
+let probeSeq = 0;
+
+/** Sends GET /route/{workload}/{path}. Never throws: 4xx/5xx and network failures become a result row. */
+export async function sendRoutedTestRequest(workloadName: string, path: string): Promise<RouteProbeResult> {
+  const rel = path.trim().replace(/^\/+/, '');
+  const base = `/route/${encodeURIComponent(workloadName)}`;
+  const url = !rel ? base : rel.startsWith('?') ? `${base}${rel}` : `${base}/${rel}`;
+  const started = performance.now();
+  const sentAtMs = Date.now();
+  const id = ++probeSeq;
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    await response.arrayBuffer().catch(() => undefined);
+    const clientMs = Math.round((performance.now() - started) * 100) / 100;
+    const retries = response.headers.get('X-Orbit-Retries');
+    return {
+      id, sentAtMs, status: response.status, clientMs, error: null,
+      targetNode: response.headers.get('X-Orbit-Target-Node'),
+      instanceId: response.headers.get('X-Orbit-Instance-Id'),
+      strategy: response.headers.get('X-Orbit-Strategy'),
+      upstreamMs: response.headers.get('X-Orbit-Upstream-Ms'),
+      retries: retries === null ? null : Number(retries),
+    };
+  } catch (error) {
+    return {
+      id, sentAtMs, status: 0, targetNode: null, instanceId: null, strategy: null, upstreamMs: null, retries: null,
+      clientMs: Math.round((performance.now() - started) * 100) / 100,
+      error: error instanceof Error ? error.message : 'Network error',
+    };
+  }
+}

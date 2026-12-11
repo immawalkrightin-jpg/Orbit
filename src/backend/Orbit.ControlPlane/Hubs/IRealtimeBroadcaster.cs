@@ -1,4 +1,5 @@
 using Orbit.Contracts.Nodes;
+using Orbit.Contracts.Routing;
 using Orbit.Contracts.Workloads;
 
 namespace Orbit.ControlPlane.Hubs;
@@ -11,5 +12,8 @@ public interface IRealtimeBroadcaster
 
     // Default implementation keeps Stage 1 test fakes compiling unchanged.
     Task BroadcastDeploymentUpdatedAsync(DeploymentInstanceDto instance, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    Task BroadcastRoutingStatsUpdatedAsync(RoutingSnapshotDto snapshot, CancellationToken ct = default) =>
         Task.CompletedTask;
 }

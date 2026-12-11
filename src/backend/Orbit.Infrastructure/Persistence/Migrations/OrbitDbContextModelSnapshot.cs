@@ -186,6 +186,26 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                     b.ToTable("worker_nodes", (string)null);
                 });
 
+            modelBuilder.Entity("Orbit.Domain.Routing.WorkloadRoutingPolicy", b =>
+                {
+                    b.Property<string>("WorkloadId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workload_id");
+
+                    b.Property<string>("Strategy")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("strategy");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("WorkloadId");
+
+                    b.ToTable("workload_routing_policies", (string)null);
+                });
+
             modelBuilder.Entity("Orbit.Domain.Workloads.DeploymentInstance", b =>
                 {
                     b.Property<string>("InstanceId")
@@ -432,6 +452,15 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                     b.HasOne("Orbit.Domain.Nodes.WorkerNode", null)
                         .WithMany()
                         .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Orbit.Domain.Routing.WorkloadRoutingPolicy", b =>
+                {
+                    b.HasOne("Orbit.Domain.Workloads.WorkloadSpec", null)
+                        .WithMany()
+                        .HasForeignKey("WorkloadId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
