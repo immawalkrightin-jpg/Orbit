@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using Orbit.Contracts.Loadout;
 using Orbit.Contracts.Nodes;
 using Orbit.Contracts.Routing;
 using Orbit.Contracts.Workloads;
@@ -21,4 +22,7 @@ public class SignalRRealtimeBroadcaster(IHubContext<OrbitHub> hub) : IRealtimeBr
 
     public Task BroadcastRoutingStatsUpdatedAsync(RoutingSnapshotDto snapshot, CancellationToken ct = default) =>
         hub.Clients.All.SendAsync("RoutingStatsUpdated", snapshot, ct);
+
+    public Task BroadcastExperimentProgressAsync(ExperimentProgressDto progress, CancellationToken ct = default) =>
+        hub.Clients.All.SendAsync("ExperimentProgress", progress, ct);
 }

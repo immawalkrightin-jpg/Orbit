@@ -1,3 +1,4 @@
+using Orbit.Contracts.Loadout;
 using Orbit.Contracts.Nodes;
 using Orbit.Contracts.Routing;
 using Orbit.Contracts.Workloads;
@@ -15,5 +16,9 @@ public interface IRealtimeBroadcaster
         Task.CompletedTask;
 
     Task BroadcastRoutingStatsUpdatedAsync(RoutingSnapshotDto snapshot, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    // Stage 4: default implementation keeps Stage 1-3 fake broadcasters compiling unchanged.
+    Task BroadcastExperimentProgressAsync(ExperimentProgressDto progress, CancellationToken ct = default) =>
         Task.CompletedTask;
 }

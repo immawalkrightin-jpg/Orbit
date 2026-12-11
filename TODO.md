@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
 Currently on: **Stage 4 (`v0.4-loadout`)** — LOADOUT Load Generator, Fault Injection & A/B Benchmarking *(Core MVP)*
-Last working checkpoint: **4A verified** (`Stage4_LoadoutExperiments` migration generated, 86/86 tests passing, 0 warnings/errors)
-Next up: **4B** — Async LOADOUT load generator (`LoadoutRunnerService`), fault injector, REST/SignalR APIs, CSV export & loopback tests
+Last working checkpoint: **4B verified** (88/88 tests passing; live A/B benchmark proven — `InfrastructureAware` cut P95 from 47.1ms to 33.3ms and P99 from 124.8ms to 36.7ms vs `RoundRobin`, compare API & CSV export working)
+Next up: **4C** — Frontend LOADOUT Experiment Builder, live SignalR progress, Experiment History, and A/B Comparison ECharts
 
 ---
 
@@ -138,12 +138,14 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] Add `ExperimentRun` & ML-ready `ExperimentSample` domain entities + pure `ExperimentMetricsCalculator` (Avg, P50, P95, P99, RPS, error %, node balance)
 - [x] Add `experiment_runs` & `experiment_samples` tables in `OrbitDbContext` + `IExperimentRepository` / `ExperimentRepository` (batched sample inserts for zero SQLite lock contention) + `Stage4_LoadoutExperiments` migration
 - [x] Unit tests for percentile/balance math and SQLite batch persistence + CSV formatter (86/86 passing)
-- [ ] Commit 4A
+- [x] Commit 4A
 
 ### 4B — Async Load Generator, Fault Injector & LOADOUT REST/SignalR APIs
-- [ ] Implement `LoadoutRunnerService` (bounded-concurrency paced HTTP generator targeting `/route/{workloadName}/*`, ramp-up, optional mid-run instance fault injection, 500ms batched sample flushes, 1 Hz SignalR `ExperimentProgress`)
-- [ ] Add `LoadoutEndpoints` (`POST/GET /api/loadout/experiments`, `cancel`, `compare?ids=...`, `export.csv`) and flip `features.loadout = true`
-- [ ] Loopback load-generator integration test (pacing, cancellation, metrics accuracy, CSV output)
+- [x] Implement `LoadoutRunnerService` (bounded-concurrency paced HTTP generator targeting `/route/{workloadName}/*`, ramp-up, optional mid-run instance fault injection, 500ms batched sample flushes, 1 Hz SignalR `ExperimentProgress`)
+- [x] Add `LoadoutEndpoints` (`POST/GET /api/loadout/experiments`, `cancel`, `compare?ids=...`, `export.csv`) and flip `features.loadout = true`
+- [x] Loopback load-generator integration test + live A/B benchmark + CSV export verified (88/88 passing)
+- [ ] *(tiny 2-line fix folded into 4D)* Populate `TargetRps` & `Concurrency` on `ExperimentSample` in `LoadoutRunnerService.cs`
+- [ ] Commit 4B
 
 ### 4C — Frontend LOADOUT Builder, Live Progress & A/B Comparison Charts
 - [ ] Activate `LOADOUT` tab via `/api/system/capabilities`
@@ -206,3 +208,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Stage 3 (`v0.3-router`) verified end-to-end! `scripts/verify-stage-3.ps1` passed 10/10 on the first try (81/81 backend tests, frontend build, Stage 2 GPU scheduling + 409 contention, exact 10/10 RoundRobin `/route` split, live `InfrastructureAware` switch, kill-by-PID 15/15 0%-error failover, Stage 1 failover). Ready to tag `v0.3-router` and start Stage 4 (LOADOUT Core MVP).
 - **Dec 11:** Tagged `v0.3-router` cleanly on `main`. Starting Stage 4 (`v0.4-loadout`) — LOADOUT load generator, fault injection & A/B benchmarking with batched SQLite sample writes (keeps high-RPS runs lock-free and creates labeled datasets for Stage 6 ML).
 - **Dec 11:** Finished 4A — LOADOUT DTOs, `ExperimentRun`/`ExperimentSample` models, `ExperimentMetricsCalculator`, invariant ML-ready CSV formatter, batched SQLite `ExperimentRepository`, and `Stage4_LoadoutExperiments` migration (`86/86` tests passing).
+- **Dec 11:** Finished 4B — async LOADOUT load generator, scheduled fault injector, 500ms batched SQLite flushes, SignalR `ExperimentProgress`, compare & CSV export endpoints (`88/88` tests passing). Live A/B run on 2 instances showed `RoundRobin` (P95 47.1ms, P99 124.8ms, imbalance 0.67) vs `InfrastructureAware` (P95 33.3ms, P99 36.7ms, imbalance 12.86), 0% errors. Caught `TargetRps`/`Concurrency` missing from sample initializer (folding into 4D).

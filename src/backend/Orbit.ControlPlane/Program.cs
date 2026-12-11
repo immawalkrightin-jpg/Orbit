@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Orbit.ControlPlane.Hubs;
+using Orbit.ControlPlane.Modules.Loadout;
 using Orbit.ControlPlane.Modules.Nodes;
 using Orbit.ControlPlane.Modules.Routing;
 using Orbit.ControlPlane.Modules.Workloads;
@@ -36,8 +37,9 @@ builder.Services.AddScoped<IRoutingPolicyRepository, RoutingPolicyRepository>();
 builder.Services.AddSingleton<TrafficRouterService>();
 builder.Services.AddHostedService<ActiveHealthProberService>();
 
-// Stage 4: LOADOUT experiments (repository only; runner + endpoints land in 4B)
+// Stage 4: LOADOUT experiments (repository, async load generator + endpoints)
 builder.Services.AddScoped<IExperimentRepository, ExperimentRepository>();
+builder.Services.AddSingleton<LoadoutRunnerService>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -80,5 +82,6 @@ app.MapHub<OrbitHub>("/hubs/orbit");
 app.MapNodeEndpoints();
 app.MapWorkloadEndpoints();
 app.MapRoutingEndpoints();
+app.MapLoadoutEndpoints();
 
 app.Run();

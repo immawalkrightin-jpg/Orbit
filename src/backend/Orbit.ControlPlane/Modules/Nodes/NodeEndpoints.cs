@@ -29,7 +29,7 @@ public static class NodeEndpoints
         api.MapGet("/system/capabilities", () => new SystemCapabilitiesDto(Stage, new()
         {
             ["infrastructure"] = true, ["workloads"] = true, ["routing"] = true,
-            ["loadout"] = false, ["digitalTwin"] = false, ["mlops"] = false
+            ["loadout"] = true, ["digitalTwin"] = false, ["mlops"] = false
         }));
 
         api.MapGet("/nodes", async (INodeRepository repo, CancellationToken ct) =>
