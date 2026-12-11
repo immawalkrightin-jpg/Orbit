@@ -5,6 +5,7 @@ using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Nodes;
 using Orbit.ControlPlane.Modules.Workloads;
 using Orbit.Domain.Nodes;
+using Orbit.Domain.Routing;
 using Orbit.Domain.Scheduling;
 using Orbit.Domain.Workloads;
 using Orbit.Infrastructure.Persistence;
@@ -22,6 +23,13 @@ builder.Services.AddScoped<IWorkloadRepository, WorkloadRepository>();
 builder.Services.AddSingleton<ISchedulingStrategy, FirstFitStrategy>();
 builder.Services.AddSingleton<ISchedulingStrategy, ResourceAwareStrategy>();
 builder.Services.AddSingleton<WorkloadScheduler>();
+
+builder.Services.AddSingleton<IRoutingStrategy, RoundRobinRoutingStrategy>();
+builder.Services.AddSingleton<IRoutingStrategy, LeastConnectionsRoutingStrategy>();
+builder.Services.AddSingleton<IRoutingStrategy, InfrastructureAwareEwmaStrategy>();
+builder.Services.AddSingleton<TrafficRouterSelector>();
+builder.Services.AddSingleton(_ => new InstanceCircuitBreaker());
+builder.Services.AddSingleton<InstanceMetricsTracker>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

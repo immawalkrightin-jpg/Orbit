@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 2 complete (`v0.2-deploy`)** on `main`
-Last working checkpoint: **Stage 2 (`v0.2-deploy`)** — `scripts/verify-stage-2.ps1` passed 10/10 end-to-end (44/44 backend tests, frontend build, live GPU scheduling + real HTTP `/work`, 409 contention rejection, stop/lease release/re-deploy, and Stage 1 failover)
-Next up: Commit & tag `v0.2-deploy`, then start **Stage 3 (`v0.3-router`)** — custom L7 Reverse-Proxy Traffic Router
+Currently on: **Stage 3 (`v0.3-router`)** — Custom L7 Reverse-Proxy Traffic Router
+Last working checkpoint: **3A verified** (79/79 tests passing — RoundRobin, LeastConnections, InfrastructureAware EWMA, circuit breaker, P50/P95 metrics)
+Next up: **3B** — Custom L7 Reverse Proxy (`SocketsHttpHandler`), active `/health` prober, failover retries, SQLite routing policy persistence & failover integration tests
 
 ---
 
@@ -12,7 +12,7 @@ Keeping `main` only for finished, tested stages so we always have something demo
 
 - [x] **Stage 1 (`v0.1-discovery`)** — Node discovery, raw TCP worker protocol, SQLite persistence, live web dashboard
 - [x] **Stage 2 (`v0.2-deploy`)** — Workload specs, deterministic scheduler, resource leases, running workloads via pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` now, `DockerWorkloadRunner` on deploy)
-- [ ] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
+- [/] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
 - [ ] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
 - [ ] **Stage 5 (`v0.5-twin3d`)** — 3D digital twin in Three.js / R3F *(independent plugin — pause & check updates before starting 3D models)*
 - [ ] **Stage 6 (`v0.6-mlops`)** — Latency prediction model (Python / FastAPI / MLflow) plugged into scheduler with deterministic fallback *(independent plugin)*
@@ -100,18 +100,32 @@ Keeping `main` only for finished, tested stages so we always have something demo
 ### 2E — Cumulative `verify-stage-2.ps1` & Tag `v0.2-deploy`
 - [x] Bump stage label to `v0.2-deploy`, add `Orbit.DemoWorkload` build & stray-process cleanup to `scripts/dev-up.ps1`, update `README.md`
 - [x] Cumulative `scripts/verify-stage-2.ps1` passed 10/10 on first run (Stage 1 + GPU placement, live `/work`, 409 contention, stop/lease release/re-deploy, failover)
-- [ ] Commit 2E and tag `v0.2-deploy` on `main`
+- [x] Commit 2E and tag `v0.2-deploy` on `main`
 
 ---
 
 ## Stage 3 — L7 Reverse-Proxy Traffic Router (`v0.3-router`)
 
-- [ ] Custom reverse proxy endpoint (`/route/{workloadName}/{**path}`) using pooled `SocketsHttpHandler` + `X-Orbit-*` diagnostic headers
-- [ ] Routing strategies: Round-Robin, Least-Connections, EWMA Latency/Load-Aware
-- [ ] Active `/health` prober + per-instance circuit breaker (`Closed` -> `Open` -> `HalfOpen`) + failover retries
-- [ ] Live policy switcher API + SignalR traffic stats
-- [ ] Frontend routing view (policy switcher, ECharts traffic share & latency, test request inspector)
-- [ ] Cumulative `scripts/verify-stage-3.ps1` (kill an instance mid-traffic and verify 0% errors), merge, tag `v0.3-router`
+### 3A — Routing Engine, Load-Balancing Strategies, Circuit Breaker & Metrics
+- [x] Add `RoutingDtos.cs` (`RoutingPolicyDto`, `UpdateRoutingPolicyRequest`, `InstanceRoutingStatsDto`, `RoutingSnapshotDto`)
+- [x] Implement pure `IRoutingStrategy` (`RoundRobin`, `LeastConnections`, `InfrastructureAware`) + `TrafficRouterSelector`
+- [x] Implement thread-safe `InstanceCircuitBreaker` (`Closed -> Open -> HalfOpen`) and `InstanceMetricsTracker` (EWMA latency, P50/P95, active connections, error counters)
+- [x] Unit tests covering all 3 strategies, circuit-breaker state machine, and latency percentiles (79/79 passing)
+- [ ] Commit 3A
+
+### 3B — Custom L7 Reverse Proxy, Active Health Prober & Routing APIs
+- [ ] Persist `WorkloadRoutingPolicy` (`workload_routing_policies`) + `Stage3_TrafficRouting` SQLite migration
+- [ ] Implement `TrafficRouterService` (`SocketsHttpHandler` pooling, `/route/{workloadName}/{**path}`, `X-Orbit-*` headers, idempotent failover retry)
+- [ ] Implement `ActiveHealthProberService` (3s `/health` probing), SignalR `RoutingStatsUpdated` push, and `RoutingEndpoints` (`features.routing = true`)
+- [ ] Integration failover test proving circuit opening and 0% error rate across healthy upstream
+
+### 3C — Frontend Traffic Routing Panel
+- [ ] Proxy `/route` in `vite.config.ts` and activate `Routing` tab via `/api/system/capabilities`
+- [ ] Build live policy switcher, ECharts traffic share & latency charts, circuit/probe table, and "Send Test Request / Burst 10" `X-Orbit-*` header inspector
+
+### 3D — Cumulative `verify-stage-3.ps1` & Tag `v0.3-router`
+- [ ] Cumulative verification script (Stage 1 + 2 + 2-instance `/route` distribution + live kill-by-PID mid-traffic failover asserting 0% errors)
+- [ ] Bump stage label to `v0.3-router`, update `README.md`, tag `v0.3-router`
 
 ---
 
@@ -170,3 +184,5 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Finished 2C — pluggable `IWorkloadRunner` + `LocalProcessWorkloadRunner` (44/44 tests passing). Live-tested full flow: GPU workload rejected A & C, landed on `worker-b-gpu`, spawned real `Orbit.DemoWorkload` serving `/work` 200 OK, blocked 2nd GPU deploy with 409 (`Exclusive GPU is already leased`), stopped & freed lease, and re-deployed cleanly. Note to revisit later: reconcile or stop running child workloads if a worker's TCP session drops mid-flight.
 - **Dec 11:** Finished 2D — Frontend Workload Deployment Studio (3 presets, strategy override, live SignalR `DeploymentUpdated` table with TTL countdown, and Scheduler Decision Trace panel for both 200 & 409 responses). `tsc --noEmit && vite build` passed cleanly on the first run.
 - **Dec 11:** Stage 2 (`v0.2-deploy`) verified end-to-end! `scripts/verify-stage-2.ps1` passed 10/10 on the first try (44/44 backend tests, frontend build, GPU scheduling onto `worker-b-gpu`, live `/work` 200, 409 exclusive-GPU contention, stop + lease release + re-deploy, and Stage 1 failover). Ready to tag `v0.2-deploy` and move to Stage 3 (custom L7 Reverse Proxy).
+- **Dec 11:** Tagged `v0.2-deploy` cleanly on `main`. Starting Stage 3 (`v0.3-router`) — building the custom L7 reverse-proxy traffic router in 4 slices (`3A`–`3D`).
+- **Dec 11:** Finished 3A — pure routing engine (`RoundRobin`, `LeastConnections`, `InfrastructureAware` EWMA), per-instance circuit breaker (`Closed -> Open -> HalfOpen`), and 200-sample P50/P95 metrics tracker (`79/79` tests passing).
