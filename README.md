@@ -2,9 +2,9 @@
 
 ORBIT turns a group of ordinary machines (laptops on a LAN, lab PCs) into a small compute cluster with one control plane and a live dashboard.
 
-## Current scope: Stage 4 (`v0.4-loadout`) — Core MVP
+## Current scope: Stage 5 (`v0.5-twin3d`)
 
-Stage 4 adds the LOADOUT load generator and A/B strategy benchmarking on top of the Stage 3 traffic router, Stage 2 workload deployment and the Stage 1 cluster base:
+Stage 5 adds the stylized 3D Digital Twin, glowing interactive cables, built-in Orbit Terminal, and Undertale-style adaptive audio on top of LOADOUT (Stage 4), the traffic router (Stage 3), workload deployment (Stage 2) and the Stage 1 cluster base:
 
 - Control Plane (ASP.NET Core): REST API, SignalR hub, TCP gateway on port `7100`.
 - Worker Agent: registers with a hardware/capability profile, sends heartbeats and telemetry, reconnects with backoff.
@@ -37,9 +37,19 @@ Stage 4 additions:
 - A/B comparison and export: `GET /api/loadout/compare?ids=...` returns runs side by side. `GET /api/loadout/experiments/{id}/export.csv` exports samples as ML-ready CSV (invariant culture), including host CPU, RAM and RTT plus load features (target RPS, concurrency) for Stage 6.
 - LOADOUT tab: experiment builder with 3 presets, live progress cards, history table, ECharts latency and balance comparison, and a baseline delta table.
 
-The 3D Digital Twin (Stage 5), the MLOps latency predictor (Stage 6) and the Docker runner are not part of Stage 4 yet.
+Stage 5 additions:
 
-Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-protocol.md).
+- Lazy-loaded `3D Twin` tab (`three` code-split into its own async chunk so the Stage 1–4 bundle stays untouched): stylized cel/toon-shaded Control Hub and server racks with visible internal `CpuCore`, `RamBank`, and `GpuModule` hardware plus drop-in `.glb` model support.
+- Expanding/shrinking 3D arena: resizes smoothly as real workers join/leave or via the `+ Preview Node / - Remove Preview` HUD toggle.
+- Glowing GLSL 3D cables (`Control` TCP `:7100` and `Data Flow`): hover highlights cables and displays connected cable counts, TCP RTT, live RPS, and circuit state; animated packets react to ~4 Hz `TrafficPulse` SignalR broadcasts and interactive Data Flow Simulation.
+- Dry-run What-If placement (`POST /api/workloads/preview-placement`): runs the real scheduler read-only with zero DB writes and highlights eligible/winner servers green and rejected servers red.
+- Built-in collapsible Orbit Terminal (`~` / backtick): live commands for `nodes`, `inspect`, `workloads`, `deploy`, `stop`, `route`, `whatif`, `flow`, `preview`, `theme`, `clear`, and `help`.
+- Adaptive Web Audio music (`Shallows`, `Simulation`, `AI Chat`, with drop-in `public/audio/*.mp3` override) and warm retro RPG SFX.
+
+The MLOps latency predictor (Stage 6) and Docker runner are not part of Stage 5 yet.
+
+Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-protocol.md).  
+3D model spec: [docs/architecture/3d-model-spec.md](docs/architecture/3d-model-spec.md).
 
 ## Layout
 
@@ -48,7 +58,7 @@ src/backend/       Orbit.sln: Control Plane, Worker Agent, tests
 src/frontend/      Dashboard (Vite)
 deploy/worker-profiles/   Worker profiles (worker-a-general, worker-b-gpu, worker-c-highmem)
 workloads/orbit-demo-workload/   Demo workload (standalone, not in Orbit.sln)
-scripts/           dev-up.ps1, verify-stage-1.ps1, verify-stage-2.ps1, verify-stage-3.ps1, verify-stage-4.ps1
+scripts/           dev-up.ps1, verify-stage-1.ps1, verify-stage-2.ps1, verify-stage-3.ps1, verify-stage-4.ps1, verify-stage-5.ps1
 ```
 
 ## Prerequisites
@@ -148,6 +158,27 @@ Covers Stage 1 through Stage 4 in 11 steps. Runs backend tests, the frontend bui
 - worker B goes `Offline` while A and C stay `Online`, then returns `Online` after restart
 
 Output format, fail-fast behaviour and cleanup match the Stage 3 script: any remaining experiments and test workloads are deleted, spawned process trees are killed, and stray `Orbit.DemoWorkload` processes are stopped on exit. Logs go to `%TEMP%\orbit-verify-stage4-logs`. Ports `5080`, `5173` and `7100` must be free. `verify-stage-1.ps1`, `verify-stage-2.ps1` and `verify-stage-3.ps1` are unchanged.
+
+Note: `verify-stage-4.ps1` asserts the stage string `v0.4-loadout`, so it fails against a `v0.5-twin3d` build at the capabilities step. Use `verify-stage-5.ps1`, which covers the same checks plus Stage 5.
+
+### Stage 5 (cumulative)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-stage-5.ps1
+```
+
+Covers Stage 1 through Stage 5 in 11 steps. Runs backend tests (`90` tests including `TrafficPulse` & dry-run preview), the frontend build, and the demo workload build, starts the full stack, then checks:
+
+- Vite code-splitting: confirms `src/frontend/dist/assets/` emits a separate lazy `DigitalTwinPage-*.js` chunk alongside `index-*.js`
+- health and capabilities: stage `v0.5-twin3d`, `infrastructure`, `workloads`, `routing`, `loadout` and `digitalTwin` all enabled
+- all three workers `Online` with RTT, `runtime.process` on all three, simulated `gpu.cuda` on worker B
+- Vite proxy for `/api/nodes`, `/api/workloads`, `/api/routing/stats`, `/api/loadout/experiments` and the SignalR negotiate endpoint
+- dry-run placement (`POST /api/workloads/preview-placement`): ad-hoc GPU preview picks `worker-b-gpu` with zero DB mutations; after deploying `verify-gpu-s5`, dry-run preview by `workloadId` returns `succeeded: false` (`Exclusive GPU is already leased`) alongside the real 409 contention check and stop/lease release
+- routing: 2-replica `verify-route-s5` gets 20/20 requests through `/route/verify-route-s5/work` (`RoundRobin`, >= 8 per instance, `X-Orbit-*` headers)
+- LOADOUT: `RoundRobin` vs `InfrastructureAware` A/B runs complete with 0% errors, `/api/loadout/compare` returns both in order, and `export.csv` verifies header + `target_rps`/`concurrency`
+- live failover: policy switch to `InfrastructureAware`, kill one instance by PID -> 15/15 HTTP 200 on survivor; worker B `Offline -> Online` reconnect with A and C unaffected
+
+Logs go to `%TEMP%\orbit-verify-stage5-logs`. Ports `5080`, `5173` and `7100` must be free. Earlier `verify-stage-1..4.ps1` scripts are unchanged.
 
 ## Multi-laptop LAN demo
 

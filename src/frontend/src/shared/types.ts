@@ -254,3 +254,27 @@ export interface ExperimentProgressDto {
 export interface ExperimentComparisonDto {
   runs: ExperimentRunDto[];
 }
+
+export interface TrafficPulseDto {
+  workloadId: string;
+  workloadName: string;
+  nodeId: string;
+  instanceId: string;
+  strategy: string;
+  requestCount: number;
+  errorCount: number;
+  retryCount: number;
+  avgLatencyMs: number;
+  capturedAtUtc: string;
+}
+export interface PreviewPlacementRequest {
+  workloadId?: string | null;
+  runtime?: string | null;
+  minCpuCores?: number | null;
+  minRamMb?: number | null;
+  requiredCapabilities?: string[] | null;
+  exclusiveGpu?: boolean | null;
+  preferLowLoad?: boolean | null;
+  preferLowRtt?: boolean | null;
+  strategyOverride?: SchedulingStrategyName | null;
+}

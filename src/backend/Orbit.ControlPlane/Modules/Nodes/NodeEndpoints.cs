@@ -7,7 +7,7 @@ namespace Orbit.ControlPlane.Modules.Nodes;
 
 public static class NodeEndpoints
 {
-    private const string Stage = "v0.4-loadout";
+    private const string Stage = "v0.5-twin3d";
 
     public static void MapNodeEndpoints(this IEndpointRouteBuilder app)
     {
@@ -29,7 +29,7 @@ public static class NodeEndpoints
         api.MapGet("/system/capabilities", () => new SystemCapabilitiesDto(Stage, new()
         {
             ["infrastructure"] = true, ["workloads"] = true, ["routing"] = true,
-            ["loadout"] = true, ["digitalTwin"] = false, ["mlops"] = false
+            ["loadout"] = true, ["digitalTwin"] = true, ["mlops"] = false
         }));
 
         api.MapGet("/nodes", async (INodeRepository repo, CancellationToken ct) =>

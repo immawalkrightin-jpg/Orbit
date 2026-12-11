@@ -64,6 +64,68 @@ public class DeploymentOrchestrator(
         return new DeployWorkloadResponse(true, outcome.Summary, decisionDto, startingDto);
     }
 
+    /// <summary>
+    /// Read-only dry run of the scheduler against live capacity and active leases.
+    /// Writes nothing, acquires no leases, sends no worker commands and broadcasts nothing.
+    /// </summary>
+    public async Task<(PlacementDecisionDto? Decision, string? Error, int StatusCode)> PreviewPlacementAsync(
+        PreviewPlacementRequest req, CancellationToken ct)
+    {
+        string? strategyOverride = null;
+        if (!string.IsNullOrWhiteSpace(req.StrategyOverride))
+        {
+            var candidate = req.StrategyOverride.Trim();
+            if (!candidate.Equals("FirstFit", StringComparison.OrdinalIgnoreCase) &&
+                !candidate.Equals("ResourceAware", StringComparison.OrdinalIgnoreCase))
+                return (null, "strategyOverride must be 'FirstFit' or 'ResourceAware'.", 400);
+            strategyOverride = candidate;
+        }
+
+        WorkloadSpec spec;
+        if (!string.IsNullOrWhiteSpace(req.WorkloadId))
+        {
+            var loaded = await repo.GetWorkloadAsync(req.WorkloadId.Trim(), ct);
+            if (loaded is null)
+                return (null, $"Workload '{req.WorkloadId}' was not found.", 404);
+            spec = loaded;
+        }
+        else
+        {
+            var runtime = string.IsNullOrWhiteSpace(req.Runtime) ? "process" : req.Runtime.Trim().ToLowerInvariant();
+            if (runtime is not ("process" or "docker"))
+                return (null, "runtime must be 'process' or 'docker'.", 400);
+
+            var minCpu = req.MinCpuCores ?? 1;
+            if (minCpu < 1) return (null, "minCpuCores must be at least 1.", 400);
+
+            var minRam = req.MinRamMb ?? 256;
+            if (minRam < 32) return (null, "minRamMb must be at least 32.", 400);
+
+            // Ephemeral, in-memory only: never persisted.
+            spec = new WorkloadSpec
+            {
+                WorkloadId = "preview",
+                Name = "preview",
+                Artifact = "preview",
+                HealthPath = "/health",
+                Replicas = 1,
+                Runtime = runtime,
+                MinCpuCores = minCpu,
+                MinRamMb = minRam,
+                ExclusiveGpu = req.ExclusiveGpu ?? false,
+                PreferLowLoad = req.PreferLowLoad ?? true,
+                PreferLowRtt = req.PreferLowRtt ?? true,
+                SchedulingStrategy = "ResourceAware"
+            };
+            spec.SetRequiredCapabilities(req.RequiredCapabilities ?? []);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var snapshots = await repo.GetNodeCapacitySnapshotsAsync(now, ct);
+        var outcome = scheduler.Schedule(spec, snapshots, strategyOverride);
+        return (WorkloadMapper.ToDto(outcome.ToDecision(spec.WorkloadId, now)), null, 200);
+    }
+
     /// <summary>Returns null when the instance does not exist.</summary>
     public async Task<DeploymentInstanceDto?> StopAsync(string instanceId, string reason, CancellationToken ct)
     {

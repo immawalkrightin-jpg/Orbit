@@ -23,3 +23,15 @@ public record InstanceRoutingStatsDto(
     DateTimeOffset? LastProbedUtc);
 
 public record RoutingSnapshotDto(string WorkloadId, string WorkloadName, string Strategy, List<InstanceRoutingStatsDto> Instances);
+
+public record TrafficPulseDto(
+    string WorkloadId,
+    string WorkloadName,
+    string NodeId,
+    string InstanceId,
+    string Strategy,
+    int RequestCount,
+    int ErrorCount,
+    int RetryCount,
+    double AvgLatencyMs,
+    DateTimeOffset CapturedAtUtc);

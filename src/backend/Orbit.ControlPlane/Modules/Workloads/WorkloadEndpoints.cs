@@ -74,6 +74,15 @@ public static class WorkloadEndpoints
                 .ToList();
         });
 
+        api.MapPost("/workloads/preview-placement", async (
+            PreviewPlacementRequest req, DeploymentOrchestrator orchestrator, CancellationToken ct) =>
+        {
+            var (decision, error, status) = await orchestrator.PreviewPlacementAsync(req, ct);
+            return decision is null
+                ? Results.Json(new { error }, statusCode: status)
+                : Results.Ok(decision);
+        });
+
         api.MapGet("/workloads/{workloadId}", async (string workloadId, IWorkloadRepository repo, CancellationToken ct) =>
         {
             var spec = await repo.GetWorkloadAsync(workloadId, ct);

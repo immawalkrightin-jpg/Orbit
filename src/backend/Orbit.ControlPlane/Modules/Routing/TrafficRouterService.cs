@@ -19,9 +19,24 @@ public sealed class TrafficRouterService : IDisposable
     };
 
     private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(10);
-    private static readonly long BroadcastIntervalTicks = Stopwatch.Frequency / 4;
+    private static readonly TimeSpan DefaultBroadcastInterval = TimeSpan.FromMilliseconds(250);
 
     private sealed record RouteContext(WorkloadSpec Workload, string Strategy, List<RoutingCandidate> Candidates);
+
+    // Stage 5: lightweight per-instance accumulator drained into TrafficPulseDto events.
+    private sealed class PulseBucket(string workloadId, string workloadName, string nodeId, string instanceId)
+    {
+        public readonly object Gate = new();
+        public string WorkloadId { get; } = workloadId;
+        public string WorkloadName { get; set; } = workloadName;
+        public string NodeId { get; } = nodeId;
+        public string InstanceId { get; } = instanceId;
+        public string Strategy { get; set; } = string.Empty;
+        public int RequestCount;
+        public int ErrorCount;
+        public int RetryCount;
+        public double TotalLatencyMs;
+    }
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TrafficRouterSelector _selector;
@@ -30,7 +45,11 @@ public sealed class TrafficRouterService : IDisposable
     private readonly IRealtimeBroadcaster _broadcaster;
     private readonly ILogger<TrafficRouterService> _logger;
     private readonly HttpClient _http;
+    private readonly TimeSpan _broadcastInterval;
+    private readonly long _broadcastIntervalTicks;
     private readonly ConcurrentDictionary<string, long> _lastBroadcast = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, PulseBucket> _pulses = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _pendingPulseFlush = new(StringComparer.Ordinal);
 
     public TrafficRouterService(
         IServiceScopeFactory scopeFactory,
@@ -39,7 +58,8 @@ public sealed class TrafficRouterService : IDisposable
         InstanceMetricsTracker metrics,
         IRealtimeBroadcaster broadcaster,
         ILogger<TrafficRouterService> logger,
-        HttpMessageHandler? handler = null)
+        HttpMessageHandler? handler = null,
+        TimeSpan? broadcastInterval = null)
     {
         _scopeFactory = scopeFactory;
         _selector = selector;
@@ -47,6 +67,8 @@ public sealed class TrafficRouterService : IDisposable
         _metrics = metrics;
         _broadcaster = broadcaster;
         _logger = logger;
+        _broadcastInterval = broadcastInterval ?? DefaultBroadcastInterval;
+        _broadcastIntervalTicks = Math.Max(1L, (long)(Stopwatch.Frequency * _broadcastInterval.TotalSeconds));
 
         handler ??= new SocketsHttpHandler
         {
@@ -152,6 +174,7 @@ public sealed class TrafficRouterService : IDisposable
                 }
 
                 SetDiagnosticHeaders(httpContext.Response, selected, resolvedStrategy, elapsedMs, retries);
+                RecordTrafficPulse(workload, selected, resolvedStrategy, elapsedMs, isError: true, retries);
                 TriggerBroadcast(workload.WorkloadId);
                 await WriteJsonAsync(httpContext, StatusCodes.Status502BadGateway, new
                 {
@@ -186,6 +209,8 @@ public sealed class TrafficRouterService : IDisposable
                 _circuitBreaker.RecordSuccess(selected.InstanceId);
                 _metrics.RecordRequest(selected.InstanceId, elapsedMs, true);
             }
+
+            RecordTrafficPulse(workload, selected, resolvedStrategy, elapsedMs, isError: statusCode >= 500, retries);
 
             using (upstream)
             {
@@ -375,8 +400,94 @@ public sealed class TrafficRouterService : IDisposable
 
     private void TriggerBroadcast(string workloadId)
     {
-        if (!ShouldBroadcast(workloadId)) return;
-        _ = Task.Run(() => BroadcastAsync(workloadId));
+        if (ShouldBroadcast(workloadId))
+        {
+            _ = Task.Run(() => BroadcastAsync(workloadId));
+            return;
+        }
+
+        // Throttled: schedule at most one trailing flush so the last burst of pulses is never lost.
+        if (_pendingPulseFlush.TryAdd(workloadId, 0))
+            _ = Task.Run(() => TrailingFlushAsync(workloadId));
+    }
+
+    private async Task TrailingFlushAsync(string workloadId)
+    {
+        try
+        {
+            await Task.Delay(_broadcastInterval);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug(ex, "Trailing pulse flush delay failed for workload {WorkloadId}.", workloadId);
+        }
+        finally
+        {
+            _pendingPulseFlush.TryRemove(workloadId, out _);
+        }
+
+        await FlushPulsesAsync(workloadId);
+    }
+
+    private void RecordTrafficPulse(
+        WorkloadSpec workload, RoutingCandidate selected, string strategy, double elapsedMs, bool isError, int retries)
+    {
+        var bucket = _pulses.GetOrAdd(
+            selected.InstanceId,
+            _ => new PulseBucket(workload.WorkloadId, workload.Name, selected.NodeId, selected.InstanceId));
+
+        lock (bucket.Gate)
+        {
+            bucket.Strategy = strategy;
+            bucket.WorkloadName = workload.Name;
+            bucket.RequestCount++;
+            if (isError) bucket.ErrorCount++;
+            bucket.RetryCount += retries;
+            bucket.TotalLatencyMs += elapsedMs;
+        }
+    }
+
+    private async Task FlushPulsesAsync(string workloadId)
+    {
+        try
+        {
+            var drained = new List<TrafficPulseDto>();
+            var capturedAt = DateTimeOffset.UtcNow;
+
+            foreach (var bucket in _pulses.Values)
+            {
+                if (!string.Equals(bucket.WorkloadId, workloadId, StringComparison.Ordinal)) continue;
+
+                lock (bucket.Gate)
+                {
+                    if (bucket.RequestCount <= 0) continue;
+
+                    drained.Add(new TrafficPulseDto(
+                        bucket.WorkloadId,
+                        bucket.WorkloadName,
+                        bucket.NodeId,
+                        bucket.InstanceId,
+                        bucket.Strategy,
+                        bucket.RequestCount,
+                        bucket.ErrorCount,
+                        bucket.RetryCount,
+                        Math.Round(bucket.TotalLatencyMs / bucket.RequestCount, 2),
+                        capturedAt));
+
+                    bucket.RequestCount = 0;
+                    bucket.ErrorCount = 0;
+                    bucket.RetryCount = 0;
+                    bucket.TotalLatencyMs = 0;
+                }
+            }
+
+            foreach (var pulse in drained)
+                await _broadcaster.BroadcastTrafficPulseAsync(pulse);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug(ex, "Traffic pulse flush failed for workload {WorkloadId}.", workloadId);
+        }
     }
 
     private bool ShouldBroadcast(string workloadId)
@@ -390,13 +501,15 @@ public sealed class TrafficRouterService : IDisposable
                 continue;
             }
 
-            if (now - last < BroadcastIntervalTicks) return false;
+            if (now - last < _broadcastIntervalTicks) return false;
             if (_lastBroadcast.TryUpdate(workloadId, now, last)) return true;
         }
     }
 
     private async Task BroadcastAsync(string workloadId)
     {
+        await FlushPulsesAsync(workloadId);
+
         try
         {
             var snapshots = await BuildRoutingSnapshotsAsync(workloadId, CancellationToken.None);

@@ -25,4 +25,7 @@ public class SignalRRealtimeBroadcaster(IHubContext<OrbitHub> hub) : IRealtimeBr
 
     public Task BroadcastExperimentProgressAsync(ExperimentProgressDto progress, CancellationToken ct = default) =>
         hub.Clients.All.SendAsync("ExperimentProgress", progress, ct);
+
+    public Task BroadcastTrafficPulseAsync(TrafficPulseDto pulse, CancellationToken ct = default) =>
+        hub.Clients.All.SendAsync("TrafficPulse", pulse, ct);
 }

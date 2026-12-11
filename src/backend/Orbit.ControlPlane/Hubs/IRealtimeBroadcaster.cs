@@ -21,4 +21,8 @@ public interface IRealtimeBroadcaster
     // Stage 4: default implementation keeps Stage 1-3 fake broadcasters compiling unchanged.
     Task BroadcastExperimentProgressAsync(ExperimentProgressDto progress, CancellationToken ct = default) =>
         Task.CompletedTask;
+
+    // Stage 5: default implementation keeps Stage 1-4 fake broadcasters compiling unchanged.
+    Task BroadcastTrafficPulseAsync(TrafficPulseDto pulse, CancellationToken ct = default) =>
+        Task.CompletedTask;
 }

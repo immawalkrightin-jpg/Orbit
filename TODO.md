@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 4 (`v0.4-loadout`) — Core MVP COMPLETE** (paused before Stage 5 for 3D models update)
-Last working checkpoint: **Stage 4 verified** (`scripts/verify-stage-4.ps1` passed 11/11 — 88/88 tests, 80/80 A/B runs @ 19.8 RPS with 0% errors, compare API & ML-ready CSV verified)
-Next up: **Stage 5 (`v0.5-twin3d`)** — 3D Digital Twin (waiting on user update before starting)
+Currently on: **Stage 5 (`v0.5-twin3d`) — COMPLETE** (stylized cel/toon 3D Digital Twin, glowing cables, Orbit Terminal & Undertale-style adaptive audio)
+Last working checkpoint: **Stage 5 verified** (`scripts/verify-stage-5.ps1` passed 11/11 — 90/90 tests, lazy `DigitalTwinPage` code-split verified, dry-run `preview-placement` zero-mutation & lease-rejection verified, Stage 1–4 regression gates clean)
+Next up: **Stage 6 (`v0.6-mlops`)** — Predictive Latency Model (Python / scikit-learn / MLflow / FastAPI) plugged into scheduler with deterministic fallback + AI Chat view
 
 ---
 
@@ -14,7 +14,7 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] **Stage 2 (`v0.2-deploy`)** — Workload specs, deterministic scheduler, resource leases, running workloads via pluggable `IWorkloadRunner` (`LocalProcessWorkloadRunner` now, `DockerWorkloadRunner` on deploy)
 - [x] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
 - [x] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
-- [ ] **Stage 5 (`v0.5-twin3d`)** — 3D digital twin in Three.js / R3F *(independent plugin — pause & check updates before starting 3D models)*
+- [x] **Stage 5 (`v0.5-twin3d`)** — Stylized toon 3D digital twin, expanding arena, glowing cables, built-in terminal & Undertale-style audio *(independent plugin)*
 - [ ] **Stage 6 (`v0.6-mlops`)** — Latency prediction model (Python / FastAPI / MLflow) plugged into scheduler with deterministic fallback *(independent plugin)*
 - [ ] **Stage 7 (`v1.0-polish`)** — Optional extras if time allows (NL-to-spec helper, multi-laptop LAN demo runbook, final report)
 
@@ -160,12 +160,30 @@ Keeping `main` only for finished, tested stages so we always have something demo
 
 ## Stage 5 — 3D Digital Twin (`v0.5-twin3d`)
 
-> Note: Top-down / isometric 3D topology with interactive glowing cable connectors between servers and live traffic pulses (dropped FPS walk-around). Check in on 3D models before starting this stage.
+> Note: Stylized cel/toon-shaded top-down/isometric 3D topology with expanding/shrinking arena, glowing interactive cables, internal CPU/RAM/GPU visibility (see `docs/architecture/3d-model-spec.md` for drop-in `.glb` or Python generator hooks), in-3D Orbit Terminal + one-click preview node toggle, and Undertale-style adaptive music (`Shallows` / `Simulation` / `AI Chat`) + warm retro SFX.
 
-- [ ] Throttled (~4 Hz) `TrafficPulse` SignalR event for routed request intensity
-- [ ] Lightweight `.glb` models or procedural placeholders bound to the existing SignalR store
-- [ ] Lazy-loaded React Three Fiber / Three.js view (racks, utilization indicators, workload blocks, animated traffic pulses, clickable inspector + dry-run what-if preview)
-- [ ] Verify code-splitting + no Stage 4 regressions, merge, tag `v0.5-twin3d`
+### 5A — Backend Hooks (`TrafficPulse` & Dry-Run Placement)
+- [x] Add `TrafficPulseDto` + `BroadcastTrafficPulseAsync` (`"TrafficPulse"` SignalR event, ~4 Hz throttled aggregation inside `TrafficRouterService` with trailing flush and zero DB queries)
+- [x] Add read-only `POST /api/workloads/preview-placement` endpoint (`DeploymentOrchestrator.PreviewPlacementAsync`) running real `WorkloadScheduler` with zero DB mutations
+- [x] Unit tests verifying dry-run isolation and `TrafficPulse` aggregation/throttling (`90/90` passing)
+
+### 5B — Core 3D Scene, Stylized Toon Shader, Drop-In GLB Spec & Dynamic Arena
+- [x] Install `three` + `@types/three` and add lazy-loaded `3D Twin` tab (`features.digitalTwin = true`)
+- [x] Build cel-shaded toon shader + ink outline pipeline, stylized Control Hub, General/GPU/HighMem servers (visible internal `CpuCore`, `RamBank`, `GpuModule`), and docked workload pods matching `docs/architecture/3d-model-spec.md` (with `GLTFLoader` drop-in override)
+- [x] Smooth expanding/shrinking 3D arena grid + camera auto-framing as servers join/leave + HUD `+ Preview Node / - Remove Preview Node` toggle (`npm run build` 0 TS errors, lazy `DigitalTwinPage` chunk 179 kB gzip)
+
+### 5C — Glowing 3D Cables, Hover VFX, Data Flow Simulation & Orbit Terminal
+- [x] Curved GLSL glowing 3D cables (`Control` & `Data` sockets) with hover glow + connected-link count / RTT / RPS / circuit readout
+- [x] Live `TrafficPulse` packets + interactive Data Flow Simulation controls + clickable Server/Cable Inspector + What-If dry-run placement glow (`green` eligible / `red` rejected)
+- [x] Built-in extensible Orbit Terminal drawer (`nodes`, `inspect`, `workloads`, `deploy`, `stop`, `route`, `flow`, `whatif`, `preview`, `theme`, `help`) (`npm run build` 0 TS errors, lazy `DigitalTwinPage` chunk 196 kB gzip)
+
+### 5D — Undertale-Style Adaptive Music & Tactile SFX
+- [x] Web Audio retro/chiptune-piano engine (warm filtered triangle/pulse/music-box instruments — never shrill) sharing an ORBIT leitmotif across `Shallows` (idle), `Simulation` (active data flow / LOADOUT), and `AI Chat` (wired for Stage 6), plus drop-in `public/audio/*.mp3` override
+- [x] Debounced warm retro RPG SFX for server hover/select, cable hover (voicing scales with connected link count), arena expand/shrink, data flow start, and node fault alert (`npm run build` 0 TS errors, lazy `DigitalTwinPage` chunk 199.6 kB gzip)
+
+### 5E — Cumulative `verify-stage-5.ps1` & Tag `v0.5-twin3d`
+- [x] Bump stage label to `v0.5-twin3d`, verify Vite code-split `three` chunk, run cumulative `scripts/verify-stage-5.ps1` (passed 11/11 on first run), update `README.md`
+- [ ] Commit Stage 5 and tag `v0.5-twin3d` on `main`
 
 ---
 
@@ -212,3 +230,8 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Finished 4B — async LOADOUT load generator, scheduled fault injector, 500ms batched SQLite flushes, SignalR `ExperimentProgress`, compare & CSV export endpoints (`88/88` tests passing). Live A/B run on 2 instances showed `RoundRobin` (P95 47.1ms, P99 124.8ms, imbalance 0.67) vs `InfrastructureAware` (P95 33.3ms, P99 36.7ms, imbalance 12.86), 0% errors. Caught `TargetRps`/`Concurrency` missing from sample initializer (folding into 4D).
 - **Dec 11:** Finished 4C — LOADOUT frontend tab (builder with 3 presets, live SignalR progress cards, history table with CSV link & multi-select, ECharts latency/balance comparison + baseline delta table). Fixed 4 TS errors + 3 DTO mismatches (`nodeBreakdown`, `liveP95LatencyMs`, `hasMetrics`), `tsc --noEmit && vite build` clean.
 - **Dec 11:** Stage 4 (`v0.4-loadout` — Core MVP) verified end-to-end! `scripts/verify-stage-4.ps1` passed 11/11 (`88/88` backend tests, Vite build, Stage 1–3 checks, plus `RoundRobin` vs `InfrastructureAware` 80/80 runs @ 19.8 RPS with 0% errors, Compare API, and 80-row ML-ready CSV export with `target_rps`/`concurrency` fixed). Pausing right before Stage 5 to sync on 3D models.
+- **Dec 11:** Locked Stage 5 design: stylized cel/toon top-down/isometric 3D space (expanding/shrinking arena, glowing interactive cables, internal CPU/RAM/GPU meshes documented in `docs/architecture/3d-model-spec.md`, `+ Preview Node` toggle + built-in extensible Orbit Terminal, and Undertale-style adaptive music + SFX). Finished 5A (`TrafficPulse` ~4 Hz SignalR event + read-only `POST /api/workloads/preview-placement`, `90/90` tests passing).
+- **Dec 11:** Finished 5B — stylized cel/toon 3D Digital Twin core (`three` cleanly code-split into lazy `DigitalTwinPage` chunk, 0 TS errors), visible internal `CpuCore`/`RamBank`/`GpuModule` hardware + `GLTFLoader` drop-in hook, expanding/shrinking arena grid, and `+ Preview Node / - Remove Preview` HUD controls.
+- **Dec 11:** Finished 5C — glowing GLSL 3D cables (`cableSystem.ts`), hover scan glow + connected cable count/RTT/RPS/circuit telemetry, live `TrafficPulse` + Data Flow Simulation packets, What-If dry-run placement glow, and built-in extensible Orbit Terminal (`OrbitTerminal.tsx`, toggle via `` ` ``). Fixed 2 `ewma: number | null` TS errors + added `twin3d-extras.css`; `npm run build` clean (0 TS errors).
+- **Dec 11:** Finished 5D — Undertale-style Web Audio adaptive music engine (`orbitAudioEngine.ts`: shared 4-bar ORBIT leitmotif across `Shallows` 86 BPM, `Simulation` 126 BPM, `AI Chat` 78 BPM, 2.4 kHz low-pass warmth, drop-in `.mp3` override) + deduplicated warm retro RPG SFX wired into `DigitalTwinPage.tsx` with interactive Sound/Theme/Volume HUD controls (`npm run build` clean, 0 TS errors).
+- **Dec 11:** Stage 5 (`v0.5-twin3d`) verified end-to-end! `scripts/verify-stage-5.ps1` passed 11/11 on the first try (`90/90` tests, separate lazy `DigitalTwinPage` chunk confirmed, dry-run `preview-placement` zero-mutation + lease-rejection verified, plus all Stage 1–4 gates green). Ready to tag `v0.5-twin3d` and kick off Stage 6 (`v0.6-mlops`).

@@ -1,7 +1,7 @@
 import type {
   CreateWorkloadRequest, DeployWorkloadResponse, DeploymentInstanceDto, ExperimentComparisonDto, ExperimentRunDto,
   HealthDto, NodeDetailDto, NodeEventDto,
-  NodeSummaryDto, PlacementDecisionDto, RouteProbeResult, RoutingPolicyDto, RoutingSnapshotDto, RoutingStrategyName,
+  NodeSummaryDto, PlacementDecisionDto, PreviewPlacementRequest, RouteProbeResult, RoutingPolicyDto, RoutingSnapshotDto, RoutingStrategyName,
   SchedulingStrategyName, StartExperimentRequest, SystemCapabilitiesDto, TelemetrySampleDto, WorkloadSummaryDto,
 } from './types';
 
@@ -165,3 +165,9 @@ export const compareExperiments = (ids: string[]) =>
   get<ExperimentComparisonDto>(`/api/loadout/compare?ids=${ids.map(encodeURIComponent).join(',')}`);
 
 export const experimentCsvUrl = (id: string) => `/api/loadout/experiments/${encodeURIComponent(id)}/export.csv`;
+
+export async function previewPlacement(req: PreviewPlacementRequest): Promise<PlacementDecisionDto> {
+  const response = await fetch('/api/workloads/preview-placement', { method: 'POST', ...jsonBody(req) });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as PlacementDecisionDto;
+}

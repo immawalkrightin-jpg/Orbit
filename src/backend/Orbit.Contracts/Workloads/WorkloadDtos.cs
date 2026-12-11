@@ -73,3 +73,14 @@ public record PlacementDecisionDto(
     string Summary,
     DateTimeOffset DecidedAtUtc,
     List<NodeEvaluationDto> Evaluations);
+
+public record PreviewPlacementRequest(
+    string? WorkloadId = null,
+    string? Runtime = null,
+    int? MinCpuCores = null,
+    long? MinRamMb = null,
+    List<string>? RequiredCapabilities = null,
+    bool? ExclusiveGpu = null,
+    bool? PreferLowLoad = null,
+    bool? PreferLowRtt = null,
+    string? StrategyOverride = null);
