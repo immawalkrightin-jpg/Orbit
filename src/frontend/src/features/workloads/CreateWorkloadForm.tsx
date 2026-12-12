@@ -190,6 +190,7 @@ export function CreateWorkloadForm({ onCreate }: Props) {
               >
                 <option value="ResourceAware">ResourceAware</option>
                 <option value="FirstFit">FirstFit</option>
+                <option value="Predictive">Predictive (ML)</option>
               </select>
             </label>
           </div>

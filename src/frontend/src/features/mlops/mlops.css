@@ -1,0 +1,474 @@
+/* ==========================================================================
+   Stage 6 — MLOps & AI Optimization Advisor
+   Flat carbon/graphite engineering console. Tokens come from styles.css.
+   Rules: 4px corners, hairline borders, no glow, no shadows, no capsules.
+   ========================================================================== */
+
+/* ---------- Status bar ---------- */
+.ml-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.ml-status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ml-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+.ml-badge.good { color: var(--good); border-color: var(--good); }
+.ml-badge.warn { color: var(--warn); border-color: var(--warn); }
+.ml-badge.bad  { color: var(--bad);  border-color: var(--bad); }
+.ml-badge.accent { color: var(--accent); border-color: var(--accent); }
+
+.ml-status-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ml-status-summary strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ml-status-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.ml-offline-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--warn);
+  border-radius: 4px;
+}
+
+/* ---------- Model comparison + feature importance ---------- */
+.ml-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.ml-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 1050px) {
+  .ml-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ml-chart {
+  width: 100%;
+  height: 260px;
+}
+
+/* ---------- Data table ---------- */
+.ml-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-table th,
+.ml-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.ml-table th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border-bottom-color: var(--border-strong);
+  white-space: nowrap;
+}
+
+.ml-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ml-table tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+.ml-table .num,
+.ml-table .r {
+  font-family: var(--mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ml-table .ml-champ-row {
+  border-left: 2px solid var(--accent);
+}
+.ml-table .ml-champ-row td:first-child {
+  border-left: 2px solid var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ml-table .ml-best {
+  color: var(--good);
+}
+
+/* ---------- AI Optimization Advisor ---------- */
+.ml-advisor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.ml-advisor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.ml-advisor-head h2,
+.ml-advisor-head h3 {
+  margin: 0;
+}
+
+.ml-advisor-head select {
+  min-width: 200px;
+  max-width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.ml-advisor-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--teal);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.ml-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ml-prompt-chip {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ml-prompt-chip:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+.ml-prompt-chip:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.ml-prompt-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Conversation feed ---------- */
+.ml-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 480px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ml-messages:empty::before {
+  content: attr(data-empty);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.ml-msg {
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.ml-msg-user {
+  align-self: flex-end;
+  max-width: 86%;
+  margin-left: 14%;
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.ml-msg-advisor {
+  align-self: stretch;
+  border-left: 2px solid var(--accent);
+}
+
+.ml-msg-meta {
+  margin-bottom: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.ml-msg-answer {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ml-gain {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--good);
+}
+
+/* ---------- Optimization cards inside advisor replies ---------- */
+.ml-opt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .ml-opt-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ml-opt-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ml-opt-col-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.ml-opt-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.ml-opt-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ml-opt-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ml-opt-impact {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--warn);
+}
+
+.ml-opt-action {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ml-opt-item .btn {
+  align-self: flex-start;
+}
+
+/* ---------- Per-node latency strip ---------- */
+.ml-node-preds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.ml-node-preds > span {
+  white-space: nowrap;
+}
+
+.ml-node-preds .ml-node-best {
+  color: var(--good);
+}
+
+/* ---------- What-if before / after ---------- */
+.ml-whatif-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-left: 2px solid var(--teal);
+  border-radius: 4px;
+}
+
+.ml-whatif-title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.ml-whatif-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ml-whatif-col {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.ml-whatif-label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.ml-whatif-value {
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--text);
+}
+
+.ml-whatif-delta {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--good);
+}
+.ml-whatif-delta.bad { color: var(--bad); }
+
+/* ---------- Chat form ---------- */
+.ml-chat-form {
+  display: flex;
+  gap: 8px;
+}
+
+.ml-chat-form input[type='text'],
+.ml-chat-form input:not([type]) {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+.ml-chat-form input::placeholder {
+  color: var(--text-dim);
+}
+.ml-chat-form input:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.ml-chat-form .btn {
+  flex: none;
+}

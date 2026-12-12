@@ -2,9 +2,9 @@
 
 ORBIT is an automated computational profiler, virtual scaling-escalation simulator, distributed workload router/benchmarker, and 3D digital-twin topology workbench. Point it at a project (GitHub repository, local folder, or realistic preset) to discover which internal assets and dependencies drive compute/GPU/bandwidth cost, escalate load across isolated virtual servers without stressing the host machine, and benchmark live routing and failover.
 
-## Current scope: Stage 5.5 (`v0.5.5-profiler`)
+## Current scope: Stage 6 (`v0.6-mlops`)
 
-Stage 5.5 adds automatic project computational profiling, virtual per-node scaling escalation, live capability editing, Server↔Server East-West cables, global Undertale-style adaptive audio, a flat carbon/graphite UI overhaul, and a first-run guided tour on top of Stages 1–5:
+Stage 6 adds the isolated Python MLOps pipeline (`scikit-learn` + `MLflow` + `FastAPI`), `Predictive` ML-scored placement with automatic 300 ms / offline fallback to `ResourceAware`, and the **MLOps & AI Optimization Advisor** tab (activating the global `AI Chat` Undertale theme) on top of Stages 1–5.5:
 
 - Control Plane (ASP.NET Core): REST API, SignalR hub, TCP gateway on port `7100`.
 - Worker Agent: registers with a hardware/capability profile, sends heartbeats and telemetry, reconnects with backoff.
@@ -56,7 +56,14 @@ Stage 5.5 additions:
 - Global Undertale-style adaptive audio (`OrbitAudioProvider` in the topbar): plays across all tabs, auto-arms on first interaction unless muted, transitions smoothly (`1.8s` crossfade) between `Shallows`, `Simulation`, and `AI Chat`, and supports drop-in `public/audio/*.mp3` tracks.
 - Engineering console UI overhaul & replayable 5-step Guided Tour (`? Tour` in the topbar): flat matte carbon/graphite theme, custom SVG ORBIT emblem, quiet topbar telemetry strip.
 
-The MLOps optimization attribution + AI Advisor chat (Stage 6) and Docker runner are not part of Stage 5.5 yet.
+Stage 6 additions:
+
+- Isolated Python MLOps workspace (`src/ml/`): reads labeled LOADOUT samples from SQLite (`experiment_runs` + `experiment_samples`, with a deterministic physics-calibrated synthetic bootstrap when `< 2` runs exist), splits strictly by `GroupShuffleSplit(group=experiment_id)` to prevent leakage, trains and compares 4 models (`BaselineMean`, `RidgeRegression`, `RandomForest`, `GradientBoosting`) logged to local **MLflow** (`mlruns/`), and computes permutation feature importances across both project asset pressure and cluster telemetry.
+- FastAPI inference & advisor service (`src/ml/app.py` on `127.0.0.1:8100`): exposes `/health`, `/model-info`, `/retrain`, `/predict/latency`, and `/advise`. Auto-started by `scripts/dev-up.ps1` whenever `src/ml/.venv` is installed.
+- Control Plane `PredictiveScoringStrategy`: sits behind deterministic `HardConstraintFilter`, scores eligible nodes via inverted ML predicted latency within a strict 300 ms HTTP budget, and falls back automatically to `ResourceAware` (`fallbackToResourceAware: 1`) if the Python service is offline or times out.
+- MLOps & AI Optimization Advisor tab (`features.mlops = true`): activates the global `AI Chat` Undertale music theme on mount, displays the MLflow 4-model comparison table and ECharts Feature Importance attribution chart, and provides an interactive Advisor Chat (with automatic C# analytical fallback when Python is offline) returning ranked Project Pipeline Fixes, Infrastructure Fixes, per-node predicted latencies, and inline Before-vs-After `Simulate What-If` escalation checks.
+
+The Docker workload runner and optional Stage 7 polish items (campus LAN gateway auth, 3D silhouette hover refinement) are not part of Stage 6 yet.
 
 Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-protocol.md).  
 3D model spec: [docs/architecture/3d-model-spec.md](docs/architecture/3d-model-spec.md).
@@ -66,9 +73,10 @@ Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-p
 ```
 src/backend/       Orbit.sln: Control Plane, Worker Agent, tests
 src/frontend/      Dashboard (Vite)
+src/ml/            Python MLOps service (scikit-learn, MLflow, FastAPI)
 deploy/worker-profiles/   Worker profiles (worker-a-general, worker-b-gpu, worker-c-highmem)
 workloads/orbit-demo-workload/   Demo workload (standalone, not in Orbit.sln)
-scripts/           dev-up.ps1, verify-stage-1.ps1 .. verify-stage-5.ps1, verify-stage-5-5.ps1
+scripts/           dev-up.ps1, verify-stage-1.ps1 .. verify-stage-5-5.ps1, verify-stage-6.ps1
 ```
 
 ## Prerequisites
@@ -77,6 +85,12 @@ scripts/           dev-up.ps1, verify-stage-1.ps1 .. verify-stage-5.ps1, verify-
 - Node.js (LTS). Using `fnm` is fine; the scripts activate it if it is on PATH.
 - Windows PowerShell 5.1 or later for the scripts.
 - Frontend dependencies installed once: `cd src/frontend` then `npm install`.
+- Python 3.11+ (optional, for live Stage 6 ML predictions & MLflow; Control Plane falls back cleanly if omitted):
+  ```powershell
+  cd src/ml
+  python -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+  ```
 
 ## Quickstart
 
@@ -208,6 +222,22 @@ Runs 8 checks covering the Stage 5.5 additions in ~40 seconds:
 - dry-run `POST /api/workloads/preview-placement` selects `worker-b-gpu` with zero DB mutations
 
 Logs go to `%TEMP%\orbit-verify-stage55-logs`. Ports `5080` and `7100` must be free.
+
+### Stage 6 (`v0.6-mlops`)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-stage-6.ps1
+```
+
+Runs 10 checks covering the full Stage 6 MLOps pipeline and offline resilience:
+
+- backend + `Orbit.DemoWorkload` build, `97` xUnit tests, Python `test_ml.py` + `train.py` (verifying `mlflow_logged: true`, 4 models, champion RMSE below `BaselineMean`), and frontend Vite build with lazy `DigitalTwinPage-*.js` chunk
+- live stack bring-up (Control Plane + 3 virtual workers + Python MLOps on `:8100`): verifies `stage = "v0.6-mlops"`, all 6 feature flags enabled, and 3 fresh `Online` workers
+- live `GET /api/mlops/status` and `GET /api/mlops/models` (4 models, 8 feature importances, MLflow logged)
+- online `Predictive` dry-run placement (`fallbackToResourceAware == 0`, `predictedLatencyMs > 0`) and online AI Optimization Advisor (`source == "mlops-service"`, `suggestedWhatIf == "compress-3d"`, 3 node predictions)
+- live kill of `:8100` followed by offline `Predictive` placement falling back cleanly to `ResourceAware` (`fallbackToResourceAware == 1`) and offline Advisor Chat falling back cleanly to `source == "analytical-fallback"`
+
+Logs go to `%TEMP%\orbit-verify-stage6-logs`. Ports `5080`, `7100` and `8100` must be free.
 
 ## Multi-laptop LAN demo
 

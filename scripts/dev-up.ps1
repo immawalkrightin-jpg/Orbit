@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $LogDir = Join-Path $env:TEMP 'orbit-dev-logs'
 $ControlPlaneUrl = 'http://localhost:5080'
+$MlopsUrl = 'http://127.0.0.1:8100'
 $ViteUrl = 'http://localhost:5173'
 $WorkerProfiles = @(
     'deploy/worker-profiles/worker-a-general.json',
@@ -144,6 +145,15 @@ try {
         [void](Start-Tracked $name $workerExe @('--profile', $workerProfile) $RepoRoot)
     }
 
+    $mlopsPython = Join-Path $RepoRoot 'src\ml\.venv\Scripts\python.exe'
+    if (Test-Path $mlopsPython) {
+        $mlops = Start-Tracked 'mlops' $mlopsPython @('-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', '8100') (Join-Path $RepoRoot 'src\ml')
+        Wait-HttpOk "$MlopsUrl/health" 45 $mlops
+        $mlopsRunning = $true
+    } else {
+        $mlopsRunning = $false
+    }
+
     $vite = Start-Tracked 'vite' $node.Source @('node_modules/vite/bin/vite.js') $frontendDir
     Wait-HttpOk "$ViteUrl/" 60 $vite
 
@@ -152,6 +162,11 @@ try {
     Write-Host "  Dashboard:     $ViteUrl"
     Write-Host "  API / Swagger: $ControlPlaneUrl/swagger"
     Write-Host '  TCP Gateway:   127.0.0.1:7100'
+    if ($mlopsRunning) {
+        Write-Host "  MLOps API:     $MlopsUrl/docs"
+    } else {
+        Write-Host '  MLOps API:     not started (analytical fallback active)'
+    }
     Write-Host "  Logs:          $LogDir"
     Write-Host ''
     [void](Read-Host 'Press Enter to stop all ORBIT processes')

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { InfrastructurePage } from '../features/infrastructure/InfrastructurePage';
 import { LoadoutPage } from '../features/loadout/LoadoutPage';
+import { MlopsPage } from '../features/mlops/MlopsPage';
 import { RoutingPage } from '../features/routing/RoutingPage';
 import { WorkloadsPage } from '../features/workloads/WorkloadsPage';
 import { GuidedTour, hasSeenTour, markTourSeen } from '../shared/GuidedTour';
@@ -15,6 +16,7 @@ const TABS = [
   { key: 'routing', label: 'Routing' },
   { key: 'loadout', label: 'LOADOUT' },
   { key: 'digitalTwin', label: '3D Twin' },
+  { key: 'mlops', label: 'MLOps' },
 ];
 
 const MODE_LABEL: Record<GlobalAudioMode, string> = {
@@ -71,7 +73,7 @@ function AppShell({ cluster }: { cluster: ReturnType<typeof useOrbitCluster> }) 
             </button>
           ))}
         </nav>
-        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v0.5.5-profiler'}`}</span>
+        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v0.6-mlops'}`}</span>
       </aside>
       <div className="main">
         <header className="topbar">
@@ -138,6 +140,7 @@ function AppShell({ cluster }: { cluster: ReturnType<typeof useOrbitCluster> }) 
         {current === 'workloads' && <WorkloadsPage cluster={cluster} />}
         {current === 'routing' && <RoutingPage cluster={cluster} />}
         {current === 'loadout' && <LoadoutPage cluster={cluster} />}
+        {current === 'mlops' && <MlopsPage cluster={cluster} />}
         {current === 'digitalTwin' && (
           <Suspense fallback={<div className="panel muted" style={{ margin: 20 }}>Loading 3D Digital Twin…</div>}>
             <DigitalTwinPage cluster={cluster} />

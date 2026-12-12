@@ -5,6 +5,7 @@ import type {
   HealthDto, NodeDetailDto, NodeEventDto,
   NodeSummaryDto, PlacementDecisionDto, PreviewPlacementRequest, RouteProbeResult, RoutingPolicyDto, RoutingSnapshotDto, RoutingStrategyName,
   SchedulingStrategyName, StartExperimentRequest, SystemCapabilitiesDto, TelemetrySampleDto, WorkloadSummaryDto,
+  AdvisorChatRequest, AdvisorChatResponse, MlModelInfoDto, MlopsStatusDto,
 } from './types';
 
 async function get<T>(url: string): Promise<T> {
@@ -198,4 +199,22 @@ export async function runEscalationSimulation(req: EscalateSimulationRequest): P
   const response = await fetch('/api/profiler/escalate', { method: 'POST', ...jsonBody(req) });
   if (!response.ok) throw new Error(await errorMessage(response));
   return (await response.json()) as EscalationReportDto;
+}
+
+// ---------- Stage 6: MLOps & AI Optimization Advisor ----------
+export const fetchMlopsStatus = () => get<MlopsStatusDto>('/api/mlops/status');
+export const fetchMlopsModels = () => get<MlModelInfoDto>('/api/mlops/models');
+
+/** 503 means the Python MLOps service is offline; the server's error message is surfaced as-is. */
+export async function retrainMlops(): Promise<MlModelInfoDto> {
+  const response = await fetch('/api/mlops/retrain', { method: 'POST' });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as MlModelInfoDto;
+}
+
+/** Answered by the ML service when online, otherwise by the analytical fallback (see `source`). */
+export async function askMlopsAdvisor(req: AdvisorChatRequest): Promise<AdvisorChatResponse> {
+  const response = await fetch('/api/mlops/advisor/chat', { method: 'POST', ...jsonBody(req) });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as AdvisorChatResponse;
 }

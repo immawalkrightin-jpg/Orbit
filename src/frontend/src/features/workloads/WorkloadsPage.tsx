@@ -222,6 +222,7 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
                       <option value="">Default</option>
                       <option value="ResourceAware">ResourceAware</option>
                       <option value="FirstFit">FirstFit</option>
+                      <option value="Predictive">Predictive (ML)</option>
                     </select>
                     <button type="button" className="btn primary" disabled={isBusy} onClick={() => void handleDeploy(w)}>
                       Deploy

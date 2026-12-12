@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Loadout;
+using Orbit.ControlPlane.Modules.Mlops;
 using Orbit.ControlPlane.Modules.Nodes;
 using Orbit.ControlPlane.Modules.Profiler;
 using Orbit.ControlPlane.Modules.Routing;
@@ -44,6 +45,12 @@ builder.Services.AddSingleton<LoadoutRunnerService>();
 
 // Stage 5.5A-2: project profiler + analytical escalation simulator
 builder.Services.AddSingleton<ProjectSourceScanner>();
+
+// Stage 6B: MLOps integration (Python inference client + predictive scheduling strategy)
+builder.Services.Configure<MlopsOptions>(builder.Configuration.GetSection(MlopsOptions.SectionName));
+builder.Services.AddSingleton<MlInferenceClient>();
+builder.Services.AddSingleton<IMlLatencyPredictor>(sp => sp.GetRequiredService<MlInferenceClient>());
+builder.Services.AddSingleton<ISchedulingStrategy, PredictiveScoringStrategy>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -88,5 +95,6 @@ app.MapWorkloadEndpoints();
 app.MapRoutingEndpoints();
 app.MapLoadoutEndpoints();
 app.MapProfilerEndpoints();
+app.MapMlopsEndpoints();
 
 app.Run();

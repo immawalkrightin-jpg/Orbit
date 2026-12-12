@@ -76,8 +76,9 @@ public class DeploymentOrchestrator(
         {
             var candidate = req.StrategyOverride.Trim();
             if (!candidate.Equals("FirstFit", StringComparison.OrdinalIgnoreCase) &&
-                !candidate.Equals("ResourceAware", StringComparison.OrdinalIgnoreCase))
-                return (null, "strategyOverride must be 'FirstFit' or 'ResourceAware'.", 400);
+                !candidate.Equals("ResourceAware", StringComparison.OrdinalIgnoreCase) &&
+                !candidate.Equals("Predictive", StringComparison.OrdinalIgnoreCase))
+                return (null, "strategyOverride must be 'FirstFit', 'ResourceAware', or 'Predictive'.", 400);
             strategyOverride = candidate;
         }
 

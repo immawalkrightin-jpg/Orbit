@@ -15,6 +15,7 @@ public static class WorkloadEndpoints
 {
     private const string FirstFit = "FirstFit";
     private const string ResourceAware = "ResourceAware";
+    private const string Predictive = "Predictive";
 
     public static void MapWorkloadEndpoints(this IEndpointRouteBuilder app)
     {
@@ -32,7 +33,7 @@ public static class WorkloadEndpoints
             if (req.Replicas < 1) return Invalid("Replicas must be at least 1.");
 
             var strategy = string.IsNullOrWhiteSpace(req.SchedulingStrategy) ? ResourceAware : req.SchedulingStrategy.Trim();
-            if (!IsKnownStrategy(strategy)) return Invalid($"SchedulingStrategy must be '{FirstFit}' or '{ResourceAware}'.");
+            if (!IsKnownStrategy(strategy)) return Invalid($"SchedulingStrategy must be '{FirstFit}', '{ResourceAware}', or '{Predictive}'.");
 
             var spec = new WorkloadSpec
             {
@@ -112,7 +113,7 @@ public static class WorkloadEndpoints
         {
             var strategy = string.IsNullOrWhiteSpace(body?.StrategyOverride) ? null : body!.StrategyOverride!.Trim();
             if (strategy is not null && !IsKnownStrategy(strategy))
-                return Invalid($"strategyOverride must be '{FirstFit}' or '{ResourceAware}'.");
+                return Invalid($"strategyOverride must be '{FirstFit}', '{ResourceAware}', or '{Predictive}'.");
 
             var result = await orchestrator.DeployAsync(workloadId, strategy, ct);
             if (result is null) return Results.NotFound();
@@ -147,7 +148,8 @@ public static class WorkloadEndpoints
 
     private static bool IsKnownStrategy(string name) =>
         name.Equals(FirstFit, StringComparison.OrdinalIgnoreCase) ||
-        name.Equals(ResourceAware, StringComparison.OrdinalIgnoreCase);
+        name.Equals(ResourceAware, StringComparison.OrdinalIgnoreCase) ||
+        name.Equals(Predictive, StringComparison.OrdinalIgnoreCase);
 
     private static IResult Invalid(string error) => Results.BadRequest(new { error });
 }

@@ -57,7 +57,7 @@ export interface ClusterSnapshotDto {
 
 // ---------- Stage 2: workloads & scheduling ----------
 export type WorkloadRuntime = 'process' | 'docker';
-export type SchedulingStrategyName = 'FirstFit' | 'ResourceAware';
+export type SchedulingStrategyName = 'FirstFit' | 'ResourceAware' | 'Predictive';
 export type DeploymentStatus = 'Pending' | 'Starting' | 'Running' | 'Stopping' | 'Stopped' | 'Failed';
 
 export interface CreateWorkloadRequest {
@@ -357,4 +357,72 @@ export interface EscalationReportDto {
   dominantBottleneck: string;
   summary: string;
   tiers: EscalationTierDto[];
+}
+
+// ---------- Stage 6: MLOps & AI Optimization Advisor ----------
+export interface MlopsStatusDto {
+  online: boolean;
+  serviceUrl: string;
+  status: string;
+  modelLoaded: boolean;
+  championModel: string | null;
+  trainedAtUtc: string | null;
+  dataSource: string | null;
+  sampleCount: number;
+  error: string | null;
+}
+export interface MlModelMetricDto {
+  name: string;
+  mae: number;
+  rmse: number;
+  r2: number;
+  isChampion: boolean;
+}
+export interface MlFeatureImportanceDto {
+  feature: string;
+  label: string;
+  category: string;
+  importancePercent: number;
+}
+export interface MlModelInfoDto {
+  online: boolean;
+  trainedAtUtc: string | null;
+  dataSource: string | null;
+  sampleCount: number;
+  trainRows: number;
+  testRows: number;
+  experimentCount: number;
+  splitStrategy: string | null;
+  mlflowExperiment: string | null;
+  mlflowLogged: boolean;
+  championModel: string | null;
+  models: MlModelMetricDto[];
+  featureImportances: MlFeatureImportanceDto[];
+  message: string | null;
+}
+export interface AdvisorChatRequest {
+  question: string;
+  profile?: ComputationalProfileDto | null;
+}
+export interface AdvisorNodePredictionDto {
+  nodeId: string;
+  predictedLatencyMs: number;
+}
+export interface AdvisorOptimizationItemDto {
+  title: string;
+  category: string;
+  impactPercent: number;
+  action: string;
+  whatIfKey: string | null;
+}
+export interface AdvisorChatResponse {
+  source: 'mlops-service' | 'analytical-fallback' | string;
+  championModel: string;
+  answer: string;
+  predictedGainSummary: string;
+  suggestedWhatIf: string | null;
+  topMlDrivers: MlFeatureImportanceDto[];
+  nodePredictions: AdvisorNodePredictionDto[];
+  projectOptimizations: AdvisorOptimizationItemDto[];
+  infraOptimizations: AdvisorOptimizationItemDto[];
 }

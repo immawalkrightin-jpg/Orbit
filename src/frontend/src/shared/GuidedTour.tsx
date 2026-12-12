@@ -63,6 +63,12 @@ const ALL_STEPS: TourStep[] = [
     title: '3D Digital Twin & Orbit Terminal',
     body: 'Inspect the expanding 3D topology, configure custom Preview Nodes, link servers with East-West peer cables, run Data Flow or What-If checks, and press ` to open the Orbit Terminal.',
   },
+  {
+    tabKey: 'mlops',
+    tag: 'MLOps',
+    title: 'MLOps Attribution & AI Advisor',
+    body: 'Inspect MLflow-tracked latency models and feature importances, then chat with the AI Optimization Advisor (with automatic analytical fallback) to pinpoint project pipeline and infrastructure fixes.',
+  },
 ];
 
 export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTourProps) {
