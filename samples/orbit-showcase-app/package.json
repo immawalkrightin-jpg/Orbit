@@ -1,0 +1,23 @@
+{
+  "name": "orbit-showcase-app",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "3D + AI product configurator used by the ORBIT Interactive Tutorial.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "optimize:textures": "node scripts/optimize-textures.js"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^8.17.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sharp": "^0.33.5",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

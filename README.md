@@ -2,9 +2,9 @@
 
 ORBIT is an automated computational profiler, virtual scaling-escalation simulator, distributed workload router/benchmarker, and 3D digital-twin topology workbench. Point it at a project (GitHub repository, local folder, or realistic preset) to discover which internal assets and dependencies drive compute/GPU/bandwidth cost, escalate load across isolated virtual servers without stressing the host machine, and benchmark live routing and failover.
 
-## Current scope: Stage 6 (`v0.6-mlops`)
+## Current scope: Stage 7 (`v1.0-polish`)
 
-Stage 6 adds the isolated Python MLOps pipeline (`scikit-learn` + `MLflow` + `FastAPI`), `Predictive` ML-scored placement with automatic 300 ms / offline fallback to `ResourceAware`, and the **MLOps & AI Optimization Advisor** tab (activating the global `AI Chat` Undertale theme) on top of Stages 1–5.5:
+Stage 7 completes the `v1.0-polish` release on top of Stages 1–6 — adding a hands-on Interactive Mission Tutorial with a built-in Candidate Repository (`samples/orbit-showcase-app`), a zero-dependency Python glTF 2.0 `.glb` server rack generator, per-mesh 3D hover silhouettes, constant-time TCP `:7100` shared auth-token enforcement, a one-command live demo seeder (`scripts/demo-seed.ps1`), and the full technical report (`docs/ORBIT_TECHNICAL_REPORT.md`):
 
 - Control Plane (ASP.NET Core): REST API, SignalR hub, TCP gateway on port `7100`.
 - Worker Agent: registers with a hardware/capability profile, sends heartbeats and telemetry, reconnects with backoff.
@@ -63,20 +63,32 @@ Stage 6 additions:
 - Control Plane `PredictiveScoringStrategy`: sits behind deterministic `HardConstraintFilter`, scores eligible nodes via inverted ML predicted latency within a strict 300 ms HTTP budget, and falls back automatically to `ResourceAware` (`fallbackToResourceAware: 1`) if the Python service is offline or times out.
 - MLOps & AI Optimization Advisor tab (`features.mlops = true`): activates the global `AI Chat` Undertale music theme on mount, displays the MLflow 4-model comparison table and ECharts Feature Importance attribution chart, and provides an interactive Advisor Chat (with automatic C# analytical fallback when Python is offline) returning ranked Project Pipeline Fixes, Infrastructure Fixes, per-node predicted latencies, and inline Before-vs-After `Simulate What-If` escalation checks.
 
-The Docker workload runner and optional Stage 7 polish items (campus LAN gateway auth, 3D silhouette hover refinement) are not part of Stage 6 yet.
+Stage 7 (`v1.0-polish`) additions:
+
+- Per-mesh 3D hover silhouette (`toonAssets.ts` / `OrbitTwinScene.ts`): replaces the generic bounding cube with an inverted-hull silhouette outline hugging every chassis edge, GPU fin, cooling shroud, duct, and custom `.glb` contour.
+- Zero-dependency Python `.glb` server rack & showcase generator (`tools/generate_server_glbs.py`): generates valid binary glTF 2.0 rigs (`control-hub.glb`, `server-general.glb`, `server-gpu.glb`, `server-highmem.glb`, `workload-pod.glb`) in `src/frontend/public/models/` conforming to `docs/architecture/3d-model-spec.md`, plus `showroom_hero.glb` for the tutorial candidate repo.
+- Built-in Candidate Repository (`samples/orbit-showcase-app/`) + repo-relative local folder scanning: realistic Three.js + React + ONNX + FastAPI candidate project with a 1-click `Load Tutorial Candidate` button in Workloads → Project Profiler.
+- Interactive Hands-On Mission Tutorial (`? Tutorial` in the topbar): 6-step collapsible mission guide explaining each button across all 6 tabs, with checkable action items, Candidate Repo copy/load workflow, and concise Orbit Terminal starter commands (`nodes`, `link worker-a worker-b`, and `help`).
+- Constant-time TCP `:7100` gateway shared auth token: optional `Orbit:TcpGateway:SharedToken` (worker CLI `--auth-token` / `ORBIT_GATEWAY_TOKEN`) validated via `CryptographicOperations.FixedTimeEquals`.
+- Presentation seeder (`scripts/demo-seed.ps1`) + final verification (`scripts/verify-stage-7.ps1`) + academic technical report ([docs/ORBIT_TECHNICAL_REPORT.md](docs/ORBIT_TECHNICAL_REPORT.md)).
+
+Note: local dev runs behind `IWorkloadRunner` (`LocalProcessWorkloadRunner`); a `DockerWorkloadRunner` can be dropped in for container-based deployment.
 
 Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-protocol.md).  
-3D model spec: [docs/architecture/3d-model-spec.md](docs/architecture/3d-model-spec.md).
+3D model spec: [docs/architecture/3d-model-spec.md](docs/architecture/3d-model-spec.md).  
+Technical report & demo runbook: [docs/ORBIT_TECHNICAL_REPORT.md](docs/ORBIT_TECHNICAL_REPORT.md).
 
 ## Layout
 
 ```
 src/backend/       Orbit.sln: Control Plane, Worker Agent, tests
-src/frontend/      Dashboard (Vite)
+src/frontend/      Dashboard (Vite) + generated public/models/*.glb
 src/ml/            Python MLOps service (scikit-learn, MLflow, FastAPI)
+tools/             generate_server_glbs.py (pure-stdlib glTF 2.0 .glb generator)
+samples/           orbit-showcase-app/ (built-in tutorial Candidate Repository)
 deploy/worker-profiles/   Worker profiles (worker-a-general, worker-b-gpu, worker-c-highmem)
 workloads/orbit-demo-workload/   Demo workload (standalone, not in Orbit.sln)
-scripts/           dev-up.ps1, verify-stage-1.ps1 .. verify-stage-5-5.ps1, verify-stage-6.ps1
+scripts/           dev-up.ps1, demo-seed.ps1, verify-stage-1.ps1 .. verify-stage-7.ps1
 ```
 
 ## Prerequisites
@@ -107,6 +119,12 @@ TCP Gateway:   127.0.0.1:7100
 ```
 
 Press Enter in that window to stop all processes. Process logs go to `%TEMP%\orbit-dev-logs`.
+
+To pre-populate the running stack for an instant demo (profiles `samples/orbit-showcase-app`, deploys workloads, runs an A/B LOADOUT benchmark, and retrains MLflow on real SQLite samples):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/demo-seed.ps1
+```
 
 ## Verification
 
@@ -239,6 +257,16 @@ Runs 10 checks covering the full Stage 6 MLOps pipeline and offline resilience:
 
 Logs go to `%TEMP%\orbit-verify-stage6-logs`. Ports `5080`, `7100` and `8100` must be free.
 
+### Stage 7 (`v1.0-polish`)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-stage-7.ps1
+```
+
+Runs 10 final end-to-end checks covering builds, `99` backend unit tests, all 6 binary `.glb` headers + Python ML tests, Vite lazy `DigitalTwinPage` chunk, `v1.0-polish` stack + virtual telemetry isolation, local `samples/orbit-showcase-app` Candidate Repo profiling (`showroom_hero.glb` #1) + `compress-3d` escalation gain, online `Predictive` placement + Advisor, offline MLOps fallback (`ResourceAware` + `analytical-fallback`), and live TCP `:7100` shared auth-token rejection and acceptance.
+
+Logs go to `%TEMP%\orbit-verify-stage7-logs`. Ports `5080`, `7100` and `8100` must be free.
+
 ## Multi-laptop LAN demo
 
 One laptop hosts the Control Plane, the others run workers.
@@ -266,4 +294,4 @@ Notes:
 
 - Node IDs come from the profile. If the host is also running a local `worker-b-gpu` (as `dev-up.ps1` does), the remote worker replaces it as a duplicate `NodeId`. Use a profile whose ID is not already connected, or start only the Control Plane on the host.
 - If the worker cannot connect, run `netstat -an | findstr 7100` on the host. The listener must show `0.0.0.0:7100`; `127.0.0.1:7100` means the gateway is bound to loopback only.
-- The gateway has no authentication yet. Use it only on a network you trust.
+- To secure TCP `:7100` on a shared/campus LAN, set `$env:Orbit__TcpGateway__SharedToken = 'your-secret'` before starting the Control Plane and pass `--auth-token your-secret` (or `ORBIT_GATEWAY_TOKEN`) to each worker. Use `--telemetry-mode host` on physical LAN machines to report real host CPU/RAM instead of virtual telemetry.

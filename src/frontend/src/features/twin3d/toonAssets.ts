@@ -109,23 +109,71 @@ function addAnchor(parent: THREE.Object3D, name: string, x: number, y: number, z
   return anchor;
 }
 
-export function createHoverHalo(width = 1.56, height = 2.36, depth = 1.36): THREE.Mesh {
-  const halo = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height, depth),
-    new THREE.MeshBasicMaterial({
-      color: 0x5ce1ff,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.BackSide,
-    }),
-  );
-  halo.name = 'HoverHalo';
-  halo.visible = false;
-  halo.renderOrder = 3;
-  halo.raycast = () => undefined;
-  return halo;
+const SILHOUETTE_SCALE = 1.065;
+const SILHOUETTE_EXCLUDED_NAMES = new Set(['Hitbox', 'GlassFront', 'RamSlot', 'FloorRing', 'HoverHalo']);
+
+export function createHoverSilhouette(root: THREE.Object3D): THREE.Group {
+  const silhouetteMaterial = new THREE.MeshBasicMaterial({
+    color: 0x5ce1ff,
+    transparent: true,
+    opacity: 0,
+    side: THREE.BackSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const group = new THREE.Group();
+  group.name = 'HoverHalo';
+  group.visible = false;
+  group.userData.silhouetteMaterial = silhouetteMaterial;
+  group.userData.isOutline = true;
+
+  root.updateMatrixWorld(true);
+  const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
+
+  const sources: THREE.Mesh[] = [];
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData.isOutline || SILHOUETTE_EXCLUDED_NAMES.has(mesh.name)) return;
+    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh === true) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (materials.some((material) => material.transparent)) return;
+    sources.push(mesh);
+  });
+
+  const center = new THREE.Vector3();
+  const negCenter = new THREE.Vector3();
+  const localMatrix = new THREE.Matrix4();
+  const expand = new THREE.Matrix4();
+  const scaleMatrix = new THREE.Matrix4().makeScale(SILHOUETTE_SCALE, SILHOUETTE_SCALE, SILHOUETTE_SCALE);
+  const toCenter = new THREE.Matrix4();
+  const fromCenter = new THREE.Matrix4();
+
+  sources.forEach((mesh) => {
+    const geometry = mesh.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    center.set(0, 0, 0);
+    geometry.boundingBox?.getCenter(center);
+    negCenter.copy(center).negate();
+
+    const clone = new THREE.Mesh(geometry, silhouetteMaterial);
+    clone.name = 'HoverSilhouette';
+    clone.userData.isOutline = true;
+    clone.userData.sharedGeometry = true;
+    clone.renderOrder = 3;
+    clone.raycast = () => undefined;
+
+    localMatrix.multiplyMatrices(rootInverse, mesh.matrixWorld);
+    toCenter.makeTranslation(center.x, center.y, center.z);
+    fromCenter.makeTranslation(negCenter.x, negCenter.y, negCenter.z);
+    expand.copy(toCenter).multiply(scaleMatrix).multiply(fromCenter);
+    localMatrix.multiply(expand);
+    localMatrix.decompose(clone.position, clone.quaternion, clone.scale);
+
+    group.add(clone);
+  });
+
+  return group;
 }
 
 export function createFloorRing(radius = 1.15): THREE.Mesh {
@@ -305,9 +353,7 @@ export function createServerRackRig(archetype: ServerArchetype): THREE.Group {
   addAnchor(rig, 'WorkloadBay_1', 0, 2.28, 0);
   addAnchor(rig, 'WorkloadBay_2', 0.36, 2.28, 0);
 
-  const halo = createHoverHalo(1.56, 2.36, 1.36);
-  halo.position.set(0, 1.08, 0);
-  rig.add(halo);
+  rig.add(createHoverSilhouette(rig));
   rig.add(createFloorRing(1.15));
 
   return rig;
@@ -469,8 +515,7 @@ export function ensureServerVfx(root: THREE.Object3D): void {
   const size = box.isEmpty() ? new THREE.Vector3(1.4, 2.2, 1.2) : box.getSize(new THREE.Vector3());
   const center = box.isEmpty() ? new THREE.Vector3(0, 1.1, 0) : box.getCenter(new THREE.Vector3());
   if (!hasHalo) {
-    const halo = createHoverHalo(size.x + 0.16, size.y + 0.16, size.z + 0.16);
-    halo.position.copy(center);
+    const halo = createHoverSilhouette(root);
     root.add(halo);
   }
   if (!hasRing) {
@@ -484,7 +529,7 @@ export function ensureServerVfx(root: THREE.Object3D): void {
 export function disposeObject(root: THREE.Object3D, includeShared = false): void {
   root.traverse((object) => {
     const target = object as THREE.Mesh;
-    if (target.geometry) target.geometry.dispose();
+    if (target.geometry && target.userData.sharedGeometry !== true) target.geometry.dispose();
     if (!target.material) return;
     const materials = Array.isArray(target.material) ? target.material : [target.material];
     materials.forEach((material) => {

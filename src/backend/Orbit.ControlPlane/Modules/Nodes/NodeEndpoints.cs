@@ -10,7 +10,7 @@ public record UpdateNodeCapabilitiesRequest(List<CapabilityDto> Capabilities);
 
 public static class NodeEndpoints
 {
-    private const string Stage = "v0.6-mlops";
+    private const string Stage = "v1.0-polish";
 
     public static void MapNodeEndpoints(this IEndpointRouteBuilder app)
     {

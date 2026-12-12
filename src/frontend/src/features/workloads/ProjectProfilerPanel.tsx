@@ -299,7 +299,7 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
             <input
               type="text"
               value={localTarget}
-              placeholder="D:\path\to\project"
+              placeholder="samples/orbit-showcase-app or D:\path\to\project"
               aria-label="Local project folder"
               onChange={(e) => setLocalTarget(e.target.value)}
               onKeyDown={submitOnEnter(localRequest)}
@@ -307,6 +307,18 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
             <button type="button" className="btn primary" disabled={scanning || !localRequest.target}
               onClick={() => void analyze(localRequest)}>
               {scanning ? 'Scanning…' : 'Scan Folder'}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={scanning}
+              onClick={() => {
+                const candidate = 'samples/orbit-showcase-app';
+                setLocalTarget(candidate);
+                void analyze({ sourceType: 'local', target: candidate });
+              }}
+            >
+              Load Tutorial Candidate
             </button>
           </div>
           <p className="profiler-hint">The path is read on the machine running the Control Plane.</p>

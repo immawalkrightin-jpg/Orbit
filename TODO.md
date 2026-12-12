@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 6 (`v0.6-mlops`) — COMPLETE & VERIFIED** -> Next: **Stage 7 (`v1.0-polish`)**
-Last working checkpoint: **Stage 6 verified 10/10** (`scripts/verify-stage-6.ps1` passed 10/10 — `97/97` backend tests, `3/3` Python tests, MLflow 4-model tracking with `GradientBoosting` R² `0.812`, online `Predictive` placement + Advisor Chat, and proven offline fallback to `ResourceAware` + `analytical-fallback`)
-Next up: Commit & tag `v0.6-mlops`, live spin of the new **MLOps & AI Advisor** tab (with the `AI Chat` Undertale theme!), then Stage 7 polish (3D hover silhouette refinement, gateway auth token, final demo/report)
+Currently on: **Stage 7 (`v1.0-polish`) — COMPLETE & VERIFIED (10/10)**
+Last working checkpoint: **v1.0-polish verified 10/10** (`scripts/verify-stage-7.ps1` passed 10/10 — `99/99` C# tests, `3/3` Python tests, 6 binary `.glb` models, `samples/orbit-showcase-app` Candidate Repo profiling & escalation, Interactive Hands-On Mission Tutorial, online/offline MLOps fallback, live TCP `:7100` auth enforcement, `scripts/demo-seed.ps1`, and `docs/ORBIT_TECHNICAL_REPORT.md`)
+Next up: Final commit, tag `v1.0-polish`, and push to GitHub!
 
 ---
 
@@ -17,7 +17,7 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] **Stage 5 (`v0.5-twin3d`)** — Stylized toon 3D digital twin, expanding arena, glowing cables, built-in terminal & Undertale-style audio *(independent plugin)*
 - [x] **Stage 5.5 (`v0.5.5-profiler`)** — Automated project computational profiler (GitHub/local), virtual per-node scaling escalation (no Task Manager), Server↔Server links, global Undertale audio, pro non-AI UI & guided tour
 - [x] **Stage 6 (`v0.6-mlops`)** — Root-cause MLOps optimization factor attribution (Python / scikit-learn / MLflow / FastAPI) + AI Optimization Advisor chat (`AI Chat` theme) *(independent plugin)*
-- [ ] **Stage 7 (`v1.0-polish`)** — Optional extras if time allows (NL-to-spec helper, multi-laptop LAN demo runbook, final report)
+- [x] **Stage 7 (`v1.0-polish`)** — 3D hover silhouette fix, Python `.glb` rack generator, Candidate Repo + Interactive Mission Tutorial, TCP `:7100` auth token, demo seeder & technical report
 
 ---
 
@@ -221,13 +221,12 @@ Keeping `main` only for finished, tested stages so we always have something demo
 
 ---
 
-## Stage 7 — Polish & Optional Extras (`v1.0-polish`)
+## Stage 7 — Polish & Final Release (`v1.0-polish`)
 
-- [ ] Refine 3D server hover VFX back to crisp mesh silhouette detection instead of a generic bounding cube
-- [ ] Optional shared auth token on TCP gateway `:7100` for public/campus LAN demo
-- [ ] *(optional)* Python `.glb` server rack generator matching `docs/architecture/3d-model-spec.md`
-- [ ] *(optional)* `DockerWorkloadRunner` drop-in when deploying with Docker
-- [ ] Multi-laptop LAN demo test + `scripts/demo-seed.ps1` + final benchmark notes -> tag `v1.0-polish`
+- [x] **7A — 3D Silhouette, TCP Auth & Relative Local Paths:** per-mesh inverted-hull 3D hover silhouette (`toonAssets.ts`, `OrbitTwinScene.ts`), constant-time optional `SharedToken` on TCP `:7100` (`--auth-token` / `ORBIT_GATEWAY_TOKEN` + loopback unit tests), repo-relative local folder scanning in `ProjectSourceScanner` (`99/99` tests passing)
+- [x] **7B — Python `.glb` Generator, Candidate Repo & Hands-On Mission Tutorial:** `tools/generate_server_glbs.py` generating all 5 binary glTF 2.0 server/hub/pod racks + `samples/orbit-showcase-app/public/models/showroom_hero.glb`, real built-in Candidate Repository (`samples/orbit-showcase-app/`), 1-click `Load Tutorial Candidate` in Profiler, and upgraded collapsible 6-step button-by-button Interactive Mission Tutorial (`? Tutorial`, with terminal `nodes` / `link` / `help` starter guide)
+- [x] **7C — Demo Seeder, Final Verification & Technical Report:** bumped stage to `v1.0-polish`, added `scripts/demo-seed.ps1`, ran `scripts/verify-stage-7.ps1` (**10/10 PASS** on first run!), wrote `docs/ORBIT_TECHNICAL_REPORT.md`, and updated `README.md`
+- [ ] *(post-grad / deployment)* Drop in `DockerWorkloadRunner` behind `IWorkloadRunner` when deploying on Docker hosts
 
 ---
 
@@ -264,3 +263,4 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 12:** Finished **5.5B** frontend (`ProjectProfilerPanel` + log-axis Escalation Curve EChart, live Capability Editor in Infrastructure & 3D, Cable Inspector `×` fix, Server↔Server East-West glowing peer links + `link`/`unlink`/`links` terminal commands, custom `PreviewNodePopover`, and global `OrbitAudioProvider` with Vite `HEAD` MIME fix & boosted warm mix; `npm run build` 0 TS errors).
 - **Dec 12:** Stage 5.5 (`v0.5.5-profiler`) verified end-to-end! Finished **5.5C** (flat carbon/graphite UI overhaul across all tabs + 3D HUD, custom SVG ORBIT emblem, flat topbar telemetry strip, replayable 5-step Guided Tour, and `scripts/verify-stage-5-5.ps1`). Caught and fixed PS 5.1 `Start-Process -Wait` build-server hang, `Invoke-RestMethod` array unwrapping, and stale-DB `lastSeenUtc` race; all **8/8** checks passed (`94/94` backend tests, `0` TS errors, virtual CPU `5.71% / 3.01% / 4.61%`, live capabilities round-trip, and `compress-3d` cutting 200 RPS P95 from `1689.4 ms` → `982.6 ms`). Updated `README.md`; ready to commit/tag `v0.5.5-profiler` and move to Stage 6 (`v0.6-mlops`).
 - **Dec 12:** Stage 6 (`v0.6-mlops`) complete & verified **10/10**! Built isolated Python MLOps workspace (`src/ml/` on Python 3.14.3 `.venv` with `scikit-learn` + `mlflow-skinny` + `fastapi` + `uvicorn`), leakage-free `GroupShuffleSplit`, 4 MLflow-tracked models (`GradientBoosting` champion @ RMSE `94.4 ms`, R² `0.812` vs `BaselineMean` RMSE `221.4 ms`), `PredictiveScoringStrategy` (300ms budget + automatic fallback to `ResourceAware`), C# `AnalyticalAdvisorFallback`, and the **MLOps & AI Advisor** tab (triggering the `AI Chat` Undertale theme + inline `Simulate What-If`). `scripts/verify-stage-6.ps1` passed **10/10** including killing `:8100` mid-run and verifying both automatic fallbacks. Ready to commit & tag `v0.6-mlops`.
+- **Dec 12:** Stage 7 (`v1.0-polish`) COMPLETE & VERIFIED **10/10** on first run! Replaced the 3D hover cube with a crisp per-mesh toon silhouette, generated all 6 valid binary glTF 2.0 `.glb` files via `tools/generate_server_glbs.py`, shipped the real `samples/orbit-showcase-app/` Candidate Repository, upgraded `? Tutorial` into a collapsible hands-on button-by-button Mission Tutorial (with Candidate Repo copy/load + concise Orbit Terminal starter commands + `help`), added constant-time TCP `:7100` SharedToken auth (verified live + `99/99` C# tests), added `scripts/demo-seed.ps1`, and wrote `docs/ORBIT_TECHNICAL_REPORT.md`. Ready to tag `v1.0-polish`!

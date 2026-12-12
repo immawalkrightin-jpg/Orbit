@@ -19,6 +19,7 @@ string Setting(string option, string environmentVariable, string fallback)
 }
 
 string host, profilePath, telemetryMode;
+string? authToken;
 int port;
 WorkerProfile profile;
 try
@@ -33,6 +34,9 @@ try
     var portText = Setting("--port", "ORBIT_CONTROL_PLANE_PORT", "7100");
     if (!int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port is < 1 or > 65535)
         throw new ArgumentException($"Invalid port '{portText}'.");
+
+    var authTokenRaw = Setting("--auth-token", "ORBIT_GATEWAY_TOKEN", "");
+    authToken = string.IsNullOrWhiteSpace(authTokenRaw) ? null : authTokenRaw.Trim();
 
     profile = WorkerProfileLoader.Load(profilePath);
 }
@@ -49,7 +53,7 @@ Console.CancelKeyPress += (_, e) =>
     cts.Cancel();
 };
 
-Console.WriteLine($"Orbit worker '{profile.NodeId}' -> {host}:{port} (profile: {profilePath}, telemetry: {telemetryMode})");
+Console.WriteLine($"Orbit worker '{profile.NodeId}' -> {host}:{port} (profile: {profilePath}, telemetry: {telemetryMode}" + (authToken is null ? "" : ", auth: token") + ")");
 // Disposed on exit, which also stops any workload processes still running.
 await using var runner = new LocalProcessWorkloadRunner(log: Console.WriteLine);
 
@@ -69,5 +73,5 @@ else
         () => (runner.ActiveCount, runner.ReservedCpuCores, runner.ReservedRamMb));
 }
 
-await new WorkerClient(new WorkerClientOptions(host, port, profile), sampler: sampler, runner: runner).RunAsync(cts.Token);
+await new WorkerClient(new WorkerClientOptions(host, port, profile, AuthToken: authToken), sampler: sampler, runner: runner).RunAsync(cts.Token);
 return 0;

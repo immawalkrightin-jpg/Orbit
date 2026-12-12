@@ -1,0 +1,5 @@
+fastapi==0.115.0
+uvicorn==0.30.6
+onnxruntime==1.19.2
+pillow==10.4.0
+pandas==2.2.3

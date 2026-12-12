@@ -5,6 +5,10 @@ public class TcpGatewayOptions
     public const string SectionName = "Orbit:TcpGateway";
 
     public int Port { get; set; } = 7100;
+
+    // When non-empty, workers must supply a matching AuthToken in RegisterPayload.
+    public string? SharedToken { get; set; }
+
     public TimeSpan HandshakeTimeout { get; set; } = TimeSpan.FromSeconds(5);
     public TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(4);
     public int HeartbeatIntervalSeconds { get; set; } = 2;

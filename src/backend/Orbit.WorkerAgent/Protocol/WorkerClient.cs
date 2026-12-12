@@ -8,7 +8,7 @@ using Orbit.WorkerAgent.Telemetry;
 
 namespace Orbit.WorkerAgent.Protocol;
 
-public record WorkerClientOptions(string Host, int Port, WorkerProfile Profile, TimeSpan? StableSessionReset = null);
+public record WorkerClientOptions(string Host, int Port, WorkerProfile Profile, TimeSpan? StableSessionReset = null, string? AuthToken = null);
 
 public class WorkerClient(
     WorkerClientOptions options,
@@ -154,7 +154,7 @@ public class WorkerClient(
 
         await SendAsync(stream, writeLock, MessageType.Register, new RegisterPayload(
             profile.NodeId, profile.DisplayName, Environment.MachineName, profile.Region,
-            resources.TotalCpuCores, resources.TotalRamMb, capabilities), timeout.Token);
+            resources.TotalCpuCores, resources.TotalRamMb, capabilities, options.AuthToken), timeout.Token);
 
         var reply = await TcpFrameCodec.ReadAsync(stream, timeout.Token)
             ?? throw new IOException("Connection closed before registration was acknowledged.");

@@ -33,7 +33,7 @@ public static class ProtocolJson
 }
 
 public record CapabilityDto(string Key, string Value, bool IsSimulated);
-public record RegisterPayload(string NodeId, string DisplayName, string Hostname, string Region, int TotalCpuCores, long TotalRamMb, List<CapabilityDto> Capabilities);
+public record RegisterPayload(string NodeId, string DisplayName, string Hostname, string Region, int TotalCpuCores, long TotalRamMb, List<CapabilityDto> Capabilities, string? AuthToken = null);
 public record RegisterAckPayload(bool Accepted, string Message, int HeartbeatIntervalSeconds);
 public record HeartbeatPayload(string NodeId, long UptimeSeconds);
 public record TelemetryPayload(string NodeId, double CpuUsagePercent, long UsedRamMb, long AvailableRamMb, int ActiveWorkloads = 0);

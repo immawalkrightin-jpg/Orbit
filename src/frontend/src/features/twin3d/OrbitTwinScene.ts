@@ -36,7 +36,8 @@ interface ServerParts {
   ram: THREE.Mesh | null;
   gpu: THREE.Mesh | null;
   strip: THREE.Mesh | null;
-  halo: THREE.Mesh | null;
+  halo: THREE.Object3D | null;
+  haloMaterial: THREE.MeshBasicMaterial | null;
   ring: THREE.Mesh | null;
   controlSocket: THREE.Object3D | null;
   dataSocket: THREE.Object3D | null;
@@ -106,7 +107,7 @@ interface CameraTween {
 }
 
 const emptyParts = (): ServerParts => ({
-  cpu: null, ram: null, gpu: null, strip: null, halo: null, ring: null,
+  cpu: null, ram: null, gpu: null, strip: null, halo: null, haloMaterial: null, ring: null,
   controlSocket: null, dataSocket: null, bays: [null, null, null], fans: [],
 });
 
@@ -486,7 +487,10 @@ export class OrbitTwinScene {
     parts.ram = mesh('RamBank');
     parts.gpu = mesh('GpuModule');
     parts.strip = mesh('StatusStrip');
-    parts.halo = mesh('HoverHalo');
+    parts.halo = visual.getObjectByName('HoverHalo') ?? null;
+    parts.haloMaterial = (parts.halo?.userData.silhouetteMaterial as THREE.MeshBasicMaterial | undefined)
+      ?? ((parts.halo as THREE.Mesh | null)?.material as THREE.MeshBasicMaterial | undefined)
+      ?? null;
     parts.ring = mesh('FloorRing');
     parts.controlSocket = visual.getObjectByName('CableSocket_Control') ?? null;
     parts.dataSocket = visual.getObjectByName('CableSocket_Data') ?? null;
@@ -735,10 +739,10 @@ export class OrbitTwinScene {
       ring.visible = entry.ringOpacity > 0.01;
     }
     const halo = entry.parts.halo;
-    if (halo) {
-      const material = halo.material as THREE.MeshBasicMaterial;
-      material.color.copy(entry.ringColor);
-      material.opacity = entry.haloOpacity;
+    const haloMaterial = entry.parts.haloMaterial;
+    if (halo && haloMaterial) {
+      haloMaterial.color.copy(entry.ringColor);
+      haloMaterial.opacity = Math.min(0.95, entry.haloOpacity * 1.75);
       halo.visible = entry.haloOpacity > 0.01;
     }
   }

@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Options;
 using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Workloads;
@@ -155,6 +157,21 @@ public class WorkerTcpGatewayService(
         {
             await TrySendErrorAsync(connection, "INVALID_HANDSHAKE", "The first frame must be a Register with a NodeId.");
             return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_options.SharedToken))
+        {
+            var expected = Encoding.UTF8.GetBytes(_options.SharedToken.Trim());
+            var presented = Encoding.UTF8.GetBytes(reg.AuthToken ?? string.Empty);
+            var valid = presented.Length == expected.Length && CryptographicOperations.FixedTimeEquals(presented, expected);
+            if (!valid)
+            {
+                logger.LogWarning("Rejected worker {NodeId}: invalid or missing gateway auth token.", reg.NodeId);
+                await connection.SendAsync(MessageType.RegisterAck,
+                    new RegisterAckPayload(false, "Invalid or missing gateway auth token.", _options.HeartbeatIntervalSeconds),
+                    first.CorrelationId);
+                return false;
+            }
         }
 
         var ct = connection.Token;

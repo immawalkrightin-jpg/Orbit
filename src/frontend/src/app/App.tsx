@@ -73,7 +73,7 @@ function AppShell({ cluster }: { cluster: ReturnType<typeof useOrbitCluster> }) 
             </button>
           ))}
         </nav>
-        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v0.6-mlops'}`}</span>
+        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v1.0-polish'}`}</span>
       </aside>
       <div className="main">
         <header className="topbar">
@@ -130,10 +130,10 @@ function AppShell({ cluster }: { cluster: ReturnType<typeof useOrbitCluster> }) 
           <button
             type="button"
             className="topbar-tour-btn"
-            title="Replay the ORBIT walkthrough"
+            title="Open interactive mission tutorial"
             onClick={() => setTourOpen(true)}
           >
-            ? Tour
+            ? Tutorial
           </button>
           </div>
         </header>

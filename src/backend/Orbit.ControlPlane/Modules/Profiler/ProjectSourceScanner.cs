@@ -85,6 +85,18 @@ public sealed class ProjectSourceScanner
 
         if (Path.GetPathRoot(full) == full)
             return (null, "Refusing to scan a filesystem root. Choose a project folder.", 400);
+        if (!Path.IsPathRooted(target) && !Directory.Exists(full))
+        {
+            var parent = new DirectoryInfo(Directory.GetCurrentDirectory()).Parent;
+            for (var i = 0; i < 6 && parent is not null; i++, parent = parent.Parent)
+            {
+                var candidate = Path.Combine(parent.FullName, target);
+                if (!Directory.Exists(candidate)) continue;
+                full = Path.GetFullPath(candidate);
+                break;
+            }
+        }
+
         if (!Directory.Exists(full))
             return (null, $"Folder not found: '{full}'.", 404);
 
