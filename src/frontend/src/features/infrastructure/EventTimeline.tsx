@@ -8,6 +8,7 @@ const EVENT_TONE: Record<NodeEventDto['eventType'], string> = {
   Degraded: 'warn',
   Offline: 'bad',
   Disconnected: 'neutral',
+  CapabilitiesUpdated: 'info',
 };
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {

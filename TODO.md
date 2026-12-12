@@ -1,8 +1,8 @@
 # ORBIT — TODO & Progress Notes
 
-Currently on: **Stage 5 (`v0.5-twin3d`) — COMPLETE** (stylized cel/toon 3D Digital Twin, glowing cables, Orbit Terminal & Undertale-style adaptive audio)
-Last working checkpoint: **Stage 5 verified** (`scripts/verify-stage-5.ps1` passed 11/11 — 90/90 tests, lazy `DigitalTwinPage` code-split verified, dry-run `preview-placement` zero-mutation & lease-rejection verified, Stage 1–4 regression gates clean)
-Next up: **Stage 6 (`v0.6-mlops`)** — Predictive Latency Model (Python / scikit-learn / MLflow / FastAPI) plugged into scheduler with deterministic fallback + AI Chat view
+Currently on: **Stage 5.5 (`v0.5.5-profiler`) — COMPLETE & VERIFIED** -> Next: **Stage 6 (`v0.6-mlops`)**
+Last working checkpoint: **Stage 5.5 verified 8/8** (`scripts/verify-stage-5-5.ps1` passed 8/8, `94/94` backend tests, `0` TS errors — Automatic Project Profiler, Virtual Escalation Simulator, isolated virtual worker telemetry, live capability editor, Server↔Server peer links, global Undertale audio, pro carbon/graphite UI & 5-step Guided Tour)
+Next up: Commit & tag `v0.5.5-profiler`, quick live test in browser, then kick off **Stage 6 (`v0.6-mlops`)** — Python/scikit-learn/MLflow/FastAPI optimization attribution + AI Advisor chat (`AI Chat` theme)
 
 ---
 
@@ -15,7 +15,8 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - [x] **Stage 3 (`v0.3-router`)** — Custom L7 reverse-proxy router (round-robin, least-connections, EWMA latency-aware, circuit breaker)
 - [x] **Stage 4 (`v0.4-loadout`)** — LOADOUT load generator, node fault injection, A/B strategy comparison *(core MVP target)*
 - [x] **Stage 5 (`v0.5-twin3d`)** — Stylized toon 3D digital twin, expanding arena, glowing cables, built-in terminal & Undertale-style audio *(independent plugin)*
-- [ ] **Stage 6 (`v0.6-mlops`)** — Latency prediction model (Python / FastAPI / MLflow) plugged into scheduler with deterministic fallback *(independent plugin)*
+- [x] **Stage 5.5 (`v0.5.5-profiler`)** — Automated project computational profiler (GitHub/local), virtual per-node scaling escalation (no Task Manager), Server↔Server links, global Undertale audio, pro non-AI UI & guided tour
+- [ ] **Stage 6 (`v0.6-mlops`)** — Root-cause MLOps optimization factor attribution (Python / scikit-learn / MLflow / FastAPI) + AI Optimization Advisor chat (`AI Chat` theme) *(independent plugin)*
 - [ ] **Stage 7 (`v1.0-polish`)** — Optional extras if time allows (NL-to-spec helper, multi-laptop LAN demo runbook, final report)
 
 ---
@@ -183,7 +184,31 @@ Keeping `main` only for finished, tested stages so we always have something demo
 
 ### 5E — Cumulative `verify-stage-5.ps1` & Tag `v0.5-twin3d`
 - [x] Bump stage label to `v0.5-twin3d`, verify Vite code-split `three` chunk, run cumulative `scripts/verify-stage-5.ps1` (passed 11/11 on first run), update `README.md`
-- [ ] Commit Stage 5 and tag `v0.5-twin3d` on `main`
+- [x] Commit Stage 5 and tag `v0.5-twin3d` on `main`
+
+---
+
+## Stage 5.5 — Computational Profiler, Virtual Escalation & Pro UI Polish (`v0.5.5-profiler`)
+
+> Refocus note: ORBIT computes a project's own computational profile & optimization factors (3D assets, AI weights, media, dependencies), escalates it across virtualized servers without sacrificing the host laptop, and surfaces full interactive controls in a clean non-AI console UI.
+
+### 5.5A — Virtual Per-Node Telemetry, Live Capabilities & Automatic Computational Profiler (Backend)
+- [x] Isolated `VirtualResourceSampler` (`--telemetry-mode virtual` default, keeping `--telemetry-mode host` for real multi-machine LAN) so each worker tracks its own virtual CPU/RAM instead of Windows Task Manager
+- [x] Live `PUT /api/nodes/{nodeId}/capabilities` endpoint with SQLite persistence & SignalR `NodeUpdated` broadcast
+- [x] Automatic Computational Profiler (`POST /api/profiler/analyze` for GitHub repo URL, local folder path, or sample presets) returning per-component Optimization Factors + calculated workload profile
+- [x] Analytical Escalation Simulator (`POST /api/profiler/escalate`) modeling multi-tier load escalation (CPU / RAM / GPU-VRAM / Bandwidth saturation cliffs) without stressing the host laptop + unit tests (`94/94` passing)
+
+### 5.5B — Profiler Studio UI, Peer Cable Links, Bug Fixes & Global Undertale Audio
+- [x] Integrate Automatic Profiler + Optimization Factors + Escalation Curve EChart into Workloads / Deployment Studio (`ProjectProfilerPanel.tsx`, `profiler.css`)
+- [x] Fix 3D Cable Inspector `×` close bug (`OrbitCableSystem.setSelectedCable(null)`)
+- [x] Add Server ↔ Server (East-West) glowing cable linking (`Link Servers` toggle + terminal `link`/`unlink`/`links`, amber peer curves with live East-West traffic packets)
+- [x] Add custom Preview Node configurator (`PreviewNodePopover.tsx`) + live Capability Editor in Infrastructure drawer & 3D Server Inspector
+- [x] Lift fixed/boosted `OrbitAudioEngine` globally into `App.tsx` (`orbitAudioContext.tsx`, works across all tabs, auto-arms on first click, smooth 1.8s crossfades, Vite `HEAD` MIME fix; `npm run build` 0 TS errors)
+
+### 5.5C — Pro Engineering UI Overhaul, Custom ORBIT Logo & First-Run Guided Tour
+- [x] Replace "AI-ish" dark-navy neon/oval pills & glowing orbs across all tabs (`styles.css`, `loadout.css`, `twin3d*.css`) with a flat carbon/graphite engineering console + slim matte 3D toolbar + subtle `SIM` tag + workloads runtime note
+- [x] Custom SVG ORBIT orbital emblem + flat topbar telemetry strip in `App.tsx`
+- [x] Replayable 5-step First-Run Guided Tour (`GuidedTour.tsx`, `? Tour`) + `scripts/verify-stage-5-5.ps1` passed **8/8** -> bump `v0.5.5-profiler`, update `README.md`, ready to commit & tag `v0.5.5-profiler`
 
 ---
 
@@ -235,3 +260,6 @@ Keeping `main` only for finished, tested stages so we always have something demo
 - **Dec 11:** Finished 5C — glowing GLSL 3D cables (`cableSystem.ts`), hover scan glow + connected cable count/RTT/RPS/circuit telemetry, live `TrafficPulse` + Data Flow Simulation packets, What-If dry-run placement glow, and built-in extensible Orbit Terminal (`OrbitTerminal.tsx`, toggle via `` ` ``). Fixed 2 `ewma: number | null` TS errors + added `twin3d-extras.css`; `npm run build` clean (0 TS errors).
 - **Dec 11:** Finished 5D — Undertale-style Web Audio adaptive music engine (`orbitAudioEngine.ts`: shared 4-bar ORBIT leitmotif across `Shallows` 86 BPM, `Simulation` 126 BPM, `AI Chat` 78 BPM, 2.4 kHz low-pass warmth, drop-in `.mp3` override) + deduplicated warm retro RPG SFX wired into `DigitalTwinPage.tsx` with interactive Sound/Theme/Volume HUD controls (`npm run build` clean, 0 TS errors).
 - **Dec 11:** Stage 5 (`v0.5-twin3d`) verified end-to-end! `scripts/verify-stage-5.ps1` passed 11/11 on the first try (`90/90` tests, separate lazy `DigitalTwinPage` chunk confirmed, dry-run `preview-placement` zero-mutation + lease-rejection verified, plus all Stage 1–4 gates green). Ready to tag `v0.5-twin3d` and kick off Stage 6 (`v0.6-mlops`).
+- **Dec 12:** Refocused ORBIT into its true core vision: automatic project computational profiling (GitHub/local/presets), isolated virtual per-node scaling escalation without melting the host laptop, Server↔Server peer links, global Undertale audio, and pro non-AI UI polish. Finished **5.5A** backend (`VirtualResourceSampler`, `PUT /api/nodes/{id}/capabilities`, `ProjectProfiler`, `EscalationSimulator`, `ProjectSourceScanner` — `94/94` tests passing).
+- **Dec 12:** Finished **5.5B** frontend (`ProjectProfilerPanel` + log-axis Escalation Curve EChart, live Capability Editor in Infrastructure & 3D, Cable Inspector `×` fix, Server↔Server East-West glowing peer links + `link`/`unlink`/`links` terminal commands, custom `PreviewNodePopover`, and global `OrbitAudioProvider` with Vite `HEAD` MIME fix & boosted warm mix; `npm run build` 0 TS errors).
+- **Dec 12:** Stage 5.5 (`v0.5.5-profiler`) verified end-to-end! Finished **5.5C** (flat carbon/graphite UI overhaul across all tabs + 3D HUD, custom SVG ORBIT emblem, flat topbar telemetry strip, replayable 5-step Guided Tour, and `scripts/verify-stage-5-5.ps1`). Caught and fixed PS 5.1 `Start-Process -Wait` build-server hang, `Invoke-RestMethod` array unwrapping, and stale-DB `lastSeenUtc` race; all **8/8** checks passed (`94/94` backend tests, `0` TS errors, virtual CPU `5.71% / 3.01% / 4.61%`, live capabilities round-trip, and `compress-3d` cutting 200 RPS P95 from `1689.4 ms` → `982.6 ms`). Updated `README.md`; ready to commit/tag `v0.5.5-profiler` and move to Stage 6 (`v0.6-mlops`).

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { RoutingSnapshotDto, TrafficPulseDto } from '../../shared/types';
 import type { OrbitTwinScene } from './OrbitTwinScene';
-import type { CableKind, TwinCableInfo, TwinNodeModel } from './twinTypes';
+import type { CableKind, NodeCableCounts, PeerLinkSpec, TwinCableInfo, TwinNodeModel } from './twinTypes';
 
 export interface CableSystemCallbacks {
   onHoverCable?: (cable: TwinCableInfo | null) => void;
@@ -20,6 +20,8 @@ const CLICK_SLOP_PX = 6;
 const CONTROL_MID_Y = 0.08;
 const DATA_MID_Y = 1.85;
 const DATA_MID_STEP = 0.25;
+const PEER_MID_Y = 2.45;
+const PEER_RADIUS = 0.045;
 const DATA_LATERAL_STEP = 0.32;
 const MAX_PACKETS = 160;
 const RATE_TAU = 2.2;
@@ -32,6 +34,11 @@ const COLOR_PACKET_SLOW = 0xffb454;
 const COLOR_PACKET_ERROR = 0xff4f6d;
 const COLOR_CONTROL = 0x20e0c8;
 const COLOR_DATA = 0x2fb8ff;
+const COLOR_PEER = 0xf5a623;
+
+const colorFor = (kind: CableKind) => (kind === 'control' ? COLOR_CONTROL : kind === 'peer' ? COLOR_PEER : COLOR_DATA);
+const flowSpeedFor = (kind: CableKind) => (kind === 'control' ? 0.22 : kind === 'peer' ? 0.5 : 0.65);
+const radiusFor = (kind: CableKind) => (kind === 'control' ? CONTROL_RADIUS : kind === 'peer' ? PEER_RADIUS : DATA_RADIUS);
 
 const UNIT_Z = new THREE.Vector3(0, 0, 1);
 const CIRCUIT_RANK = { Closed: 0, HalfOpen: 1, Open: 2 } as const;
@@ -106,6 +113,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 interface CableSpec {
   id: string;
   nodeId: string;
+  targetNodeId?: string;
   kind: CableKind;
   workloadId: string | null;
   workloadName: string | null;
@@ -128,6 +136,7 @@ interface CableEntry extends CableSpec {
 
 interface Packet {
   cableId: string;
+  reverse: boolean;
   t: number;
   duration: number;
   mesh: THREE.Mesh;
@@ -213,7 +222,12 @@ export class OrbitCableSystem {
 
   // ---------------------------------------------------------------- public API
 
-  sync(nodes: TwinNodeModel[], routingStats: RoutingSnapshotDto[], dataFlowActive: boolean): void {
+  sync(
+    nodes: TwinNodeModel[],
+    routingStats: RoutingSnapshotDto[],
+    dataFlowActive: boolean,
+    peerLinks: PeerLinkSpec[] = [],
+  ): void {
     if (this.disposed) return;
     this.nodes.clear();
     this.ingestRouting(routingStats);
@@ -242,6 +256,17 @@ export class OrbitCableSystem {
       });
     });
 
+    // East-West peer cables: only when both endpoints exist and differ.
+    peerLinks.forEach((link) => {
+      if (link.fromNodeId === link.toNodeId) return;
+      if (!this.nodes.has(link.fromNodeId) || !this.nodes.has(link.toNodeId)) return;
+      const id = `peer:${link.id}`;
+      wanted.set(id, {
+        id, nodeId: link.fromNodeId, targetNodeId: link.toNodeId, kind: 'peer',
+        workloadId: null, workloadName: null, index: 0, dataTotal: 0,
+      });
+    });
+
     wanted.forEach((spec, id) => {
       const existing = this.cables.get(id);
       if (!existing) {
@@ -252,10 +277,15 @@ export class OrbitCableSystem {
       existing.index = spec.index;
       existing.dataTotal = spec.dataTotal;
       existing.workloadName = spec.workloadName;
+      existing.targetNodeId = spec.targetNodeId;
     });
     Array.from(this.cables.keys()).forEach((id) => {
       if (!wanted.has(id)) this.removeCable(id);
     });
+  }
+
+  setSelectedCable(cableId: string | null): void {
+    this.selectedCableId = cableId;
   }
 
   setHighlightedNode(nodeId: string | null): void {
@@ -280,10 +310,40 @@ export class OrbitCableSystem {
     this.spawnPackets(nodeId, null, n, latencyMs, isError);
   }
 
-  getCableCountsByNode(): Record<string, { total: number; control: number; data: number }> {
-    const out: Record<string, { total: number; control: number; data: number }> = {};
+  /** Spawns glowing East-West packets along the peer cable linking the two nodes (either direction). */
+  emitPeerBurst(fromNodeId: string, toNodeId: string, count = 2, latencyMs = 18): void {
+    if (this.disposed) return;
+    let found: CableEntry | null = null;
+    let reverse = false;
     this.cables.forEach((cable) => {
-      const entry = (out[cable.nodeId] ??= { total: 0, control: 0, data: 0 });
+      if (found || cable.kind !== 'peer' || !cable.targetNodeId) return;
+      if (cable.nodeId === fromNodeId && cable.targetNodeId === toNodeId) found = cable;
+      else if (cable.nodeId === toNodeId && cable.targetNodeId === fromNodeId) {
+        found = cable;
+        reverse = true;
+      }
+    });
+    const cable = found as CableEntry | null;
+    if (!cable || !cable.mesh.visible) return;
+    const n = clamp(Math.round(count), 1, 5);
+    this.recordCable(cable.id, n, latencyMs, 0, 0);
+    this.spawnOnCable(cable, n, latencyMs, false, reverse);
+  }
+
+  getCableCountsByNode(): Record<string, NodeCableCounts> {
+    const out: Record<string, NodeCableCounts> = {};
+    const bucket = (nodeId: string) => (out[nodeId] ??= { total: 0, control: 0, data: 0, peer: 0 });
+    this.cables.forEach((cable) => {
+      if (cable.kind === 'peer') {
+        [cable.nodeId, cable.targetNodeId].forEach((id) => {
+          if (!id) return;
+          const entry = bucket(id);
+          entry.peer += 1;
+          entry.total += 1;
+        });
+        return;
+      }
+      const entry = bucket(cable.nodeId);
       entry.total += 1;
       if (cable.kind === 'control') entry.control += 1;
       else entry.data += 1;
@@ -301,7 +361,8 @@ export class OrbitCableSystem {
       const target = Math.max(
         cable.id === this.hoveredCableId ? 1 : 0,
         cable.id === this.selectedCableId ? 0.55 : 0,
-        this.highlightedNode === cable.nodeId ? 0.75 : 0,
+        this.highlightedNode !== null
+          && (this.highlightedNode === cable.nodeId || this.highlightedNode === cable.targetNodeId) ? 0.75 : 0,
       );
       const uniforms = cable.material.uniforms;
       cable.hover += (target - cable.hover) * ease;
@@ -310,7 +371,7 @@ export class OrbitCableSystem {
       uniforms.uHover.value = cable.hover;
       uniforms.uPulseIntensity.value += (cable.pulse - uniforms.uPulseIntensity.value) * ease;
       uniforms.uStatus.value = this.statusCode(cable);
-      uniforms.uFlowSpeed.value = (cable.kind === 'control' ? 0.22 : 0.65) + cable.pulse * 0.5;
+      uniforms.uFlowSpeed.value = flowSpeedFor(cable.kind) + cable.pulse * 0.5;
     });
 
     this.decayStats(dt);
@@ -351,9 +412,9 @@ export class OrbitCableSystem {
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uColor: { value: new THREE.Color(spec.kind === 'control' ? COLOR_CONTROL : COLOR_DATA) },
+        uColor: { value: new THREE.Color(colorFor(spec.kind)) },
         uHover: { value: 0 },
-        uFlowSpeed: { value: spec.kind === 'control' ? 0.22 : 0.65 },
+        uFlowSpeed: { value: flowSpeedFor(spec.kind) },
         uPulseIntensity: { value: 0 },
         uStatus: { value: 0 },
       },
@@ -410,9 +471,18 @@ export class OrbitCableSystem {
   }
 
   private refreshGeometry(cable: CableEntry): void {
-    const hub = this.twin.getHubOriginWorld(this.tmpHub);
-    const socket = this.twin.getServerSocketWorld(cable.nodeId, cable.kind, this.tmpSocket);
-    if (!socket) {
+    let hub: THREE.Vector3 | null;
+    let socket: THREE.Vector3 | null;
+    if (cable.kind === 'peer') {
+      hub = this.twin.getServerSocketWorld(cable.nodeId, 'data', this.tmpHub);
+      socket = cable.targetNodeId
+        ? this.twin.getServerSocketWorld(cable.targetNodeId, 'data', this.tmpSocket)
+        : null;
+    } else {
+      hub = this.twin.getHubOriginWorld(this.tmpHub);
+      socket = this.twin.getServerSocketWorld(cable.nodeId, cable.kind, this.tmpSocket);
+    }
+    if (!hub || !socket) {
       cable.mesh.visible = false;
       cable.pick.visible = false;
       return;
@@ -429,7 +499,7 @@ export class OrbitCableSystem {
       cable.curve = curve;
       cable.mesh.geometry.dispose();
       cable.mesh.geometry = new THREE.TubeGeometry(
-        curve, TUBE_SEGMENTS, cable.kind === 'control' ? CONTROL_RADIUS : DATA_RADIUS, RADIAL_SEGMENTS, false,
+        curve, TUBE_SEGMENTS, radiusFor(cable.kind), RADIAL_SEGMENTS, false,
       );
       cable.pick.geometry.dispose();
       cable.pick.geometry = new THREE.TubeGeometry(curve, PICK_SEGMENTS, PICK_RADIUS, PICK_RADIAL, false);
@@ -439,6 +509,19 @@ export class OrbitCableSystem {
   }
 
   private makeCurve(cable: CableEntry, hub: THREE.Vector3, socket: THREE.Vector3): THREE.CatmullRomCurve3 {
+    if (cable.kind === 'peer') {
+      const at = (t: number, lift: number): THREE.Vector3 => {
+        const point = hub.clone().lerp(socket, t);
+        point.y = THREE.MathUtils.lerp(point.y, PEER_MID_Y, lift);
+        return point;
+      };
+      return new THREE.CatmullRomCurve3(
+        [hub.clone(), at(0.2, 0.75), at(0.5, 1), at(0.8, 0.75), socket.clone()],
+        false,
+        'centripetal',
+      );
+    }
+
     const isControl = cable.kind === 'control';
     const midY = isControl ? CONTROL_MID_Y : DATA_MID_Y + cable.index * DATA_MID_STEP;
     const lateral = isControl ? 0 : (cable.index - (cable.dataTotal - 1) / 2) * DATA_LATERAL_STEP;
@@ -467,6 +550,13 @@ export class OrbitCableSystem {
   }
 
   private statusCode(cable: CableEntry): number {
+    if (cable.kind === 'peer') {
+      const a = this.nodes.get(cable.nodeId);
+      const b = cable.targetNodeId ? this.nodes.get(cable.targetNodeId) : undefined;
+      if (!a || !b || a.status === 'Offline' || b.status === 'Offline') return 2;
+      if (a.status === 'Degraded' || b.status === 'Degraded') return 1;
+      return 0;
+    }
     const node = this.nodes.get(cable.nodeId);
     if (!node || node.status === 'Offline') return 2;
     const route = this.routeFor(cable);
@@ -519,6 +609,16 @@ export class OrbitCableSystem {
     if (workloadId) apply(`${nodeId}|${workloadId}`);
   }
 
+  private recordCable(cableId: string, count: number, latency: number, errors: number, retries: number): void {
+    const stat = this.stats.get(cableId) ?? { load: 0, retries: 0, errors: 0, latency: null, lastAt: this.clock };
+    stat.load += count;
+    stat.errors += errors;
+    stat.retries += retries;
+    if (Number.isFinite(latency)) stat.latency = stat.latency === null ? latency : stat.latency * 0.7 + latency * 0.3;
+    stat.lastAt = this.clock;
+    this.stats.set(cableId, stat);
+  }
+
   private decayStats(dt: number): void {
     const rate = Math.exp(-dt / RATE_TAU);
     const retry = Math.exp(-dt / RETRY_TAU);
@@ -536,15 +636,18 @@ export class OrbitCableSystem {
     const cable = this.cables.get(cableId);
     if (!cable) return null;
     const node = this.nodes.get(cable.nodeId);
-    const counts = this.getCableCountsByNode()[cable.nodeId] ?? { total: 0, control: 0, data: 0 };
-    const stat = (cable.workloadId ? this.stats.get(`${cable.nodeId}|${cable.workloadId}`) : undefined)
-      ?? this.stats.get(cable.nodeId);
-    const route = this.routeFor(cable);
+    const target = cable.targetNodeId ? this.nodes.get(cable.targetNodeId) : undefined;
+    const counts = this.getCableCountsByNode()[cable.nodeId] ?? { total: 0, control: 0, data: 0, peer: 0 };
+    const stat = cable.kind === 'peer'
+      ? this.stats.get(cable.id)
+      : (cable.workloadId ? this.stats.get(`${cable.nodeId}|${cable.workloadId}`) : undefined)
+        ?? this.stats.get(cable.nodeId);
+    const route = cable.kind === 'peer' ? undefined : this.routeFor(cable);
 
     const names: string[] = [];
     if (cable.kind === 'data') {
       names.push(cable.workloadName ?? 'Visual flow');
-    } else {
+    } else if (cable.kind === 'control') {
       node?.activeInstances.forEach((instance) => {
         if (!names.includes(instance.workloadName)) names.push(instance.workloadName);
       });
@@ -556,11 +659,14 @@ export class OrbitCableSystem {
       cableId: cable.id,
       nodeId: cable.nodeId,
       nodeName: node?.displayName ?? cable.nodeId,
+      targetNodeId: cable.targetNodeId,
+      targetNodeName: cable.targetNodeId ? (target?.displayName ?? cable.targetNodeId) : undefined,
       kind: cable.kind,
       status: node?.status ?? 'Unknown',
       connectedCableCount: counts.total,
       controlCount: counts.control,
       dataCount: counts.data,
+      peerCount: counts.peer,
       rttMs: node?.liveRttMs ?? null,
       rps: rps < 0.05 ? 0 : Math.round(rps * 10) / 10,
       avgLatencyMs: fresh ?? route?.ewma ?? null,
@@ -584,7 +690,10 @@ export class OrbitCableSystem {
       ?? dataCables[0]
       ?? forNode.find((item) => item.kind === 'control');
     if (!cable) return;
+    this.spawnOnCable(cable, count, latencyMs, isError, false);
+  }
 
+  private spawnOnCable(cable: CableEntry, count: number, latencyMs: number, isError: boolean, reverse: boolean): void {
     const tone: PacketTone = isError ? 'error' : latencyMs < 40 ? 'fast' : 'slow';
     const duration = clamp(0.8 + (Number.isFinite(latencyMs) ? latencyMs : 0) / 400, 0.8, 1.8);
     cable.pulse = 1;
@@ -600,7 +709,7 @@ export class OrbitCableSystem {
       halo.renderOrder = 3;
       mesh.add(halo);
       this.group.add(mesh);
-      this.packets.push({ cableId: cable.id, t: -i * 0.09 - Math.random() * 0.04, duration: duration * (0.9 + Math.random() * 0.25), mesh });
+      this.packets.push({ cableId: cable.id, reverse, t: -i * 0.09 - Math.random() * 0.04, duration: duration * (0.9 + Math.random() * 0.25), mesh });
     }
   }
 
@@ -618,8 +727,9 @@ export class OrbitCableSystem {
         packet.mesh.visible = false;
         continue;
       }
-      cable.curve.getPointAt(packet.t, this.tmpPoint);
-      cable.curve.getTangentAt(packet.t, this.tmpTangent);
+      cable.curve.getPointAt(packet.reverse ? 1 - packet.t : packet.t, this.tmpPoint);
+      cable.curve.getTangentAt(packet.reverse ? 1 - packet.t : packet.t, this.tmpTangent);
+      if (packet.reverse) this.tmpTangent.negate();
       packet.mesh.position.copy(this.tmpPoint);
       packet.mesh.quaternion.setFromUnitVectors(UNIT_Z, this.tmpTangent);
       packet.mesh.visible = cable.mesh.visible;

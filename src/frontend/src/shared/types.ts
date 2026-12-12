@@ -46,7 +46,7 @@ export interface NodeDetailDto {
 export interface NodeEventDto {
   id: number;
   nodeId: string;
-  eventType: 'Registered' | 'Reconnected' | 'Degraded' | 'Offline' | 'Disconnected';
+  eventType: 'Registered' | 'Reconnected' | 'Degraded' | 'Offline' | 'Disconnected' | 'CapabilitiesUpdated';
   message: string;
   occurredAtUtc: string;
 }
@@ -277,4 +277,84 @@ export interface PreviewPlacementRequest {
   preferLowLoad?: boolean | null;
   preferLowRtt?: boolean | null;
   strategyOverride?: SchedulingStrategyName | null;
+}
+
+// ---------- Stage 5.5: computational profiler & escalation simulator ----------
+export type ProfilerSourceType = 'preset' | 'github' | 'local';
+export type OptimizationCategory = 'gpu_graphics' | 'ai_ml' | 'media_bandwidth' | 'memory_data' | 'compute_runtime';
+export type OptimizationSimulationKind = 'none' | 'compress-3d' | 'quantize-model' | 'optimize-media' | 'add-gpu-node';
+
+export interface ProfilerPresetSummaryDto {
+  id: string;
+  name: string;
+  description: string;
+  highlights: string[];
+}
+export interface AnalyzeProjectRequest {
+  sourceType: ProfilerSourceType;
+  target: string;
+  customName?: string | null;
+}
+export interface OptimizationFactorDto {
+  factor: string;
+  category: OptimizationCategory;
+  impactPercent: number;
+  severity: 'Critical' | 'High' | 'Medium' | 'Low';
+  evidence: string;
+  recommendedPipelineFix: string;
+  estimatedLatencyReductionPercent: number;
+}
+export interface ComputationalProfileDto {
+  profileId: string;
+  projectName: string;
+  sourceType: string;
+  sourceTarget: string;
+  filesScanned: number;
+  totalAssetMb: number;
+  detectedStack: string[];
+  recommendedMinCpuCores: number;
+  recommendedMinRamMb: number;
+  recommendedMinVramMb: number;
+  requiresGpu: boolean;
+  exclusiveGpu: boolean;
+  requiredCapabilities: string[];
+  baseLatencyMs: number;
+  cpuCostMsPerRequest: number;
+  payloadKbPerRequest: number;
+  ramPerConcurrentUserMb: number;
+  scalingExponent: number;
+  scalingClass: 'Linear' | 'Superlinear' | 'Exponential';
+  estimatedMaxRpsSingleNode: number;
+  optimizationFactors: OptimizationFactorDto[];
+  suggestedWorkload: CreateWorkloadRequest;
+}
+export interface EscalationTierDto {
+  scaleMultiplier: number;
+  targetRps: number;
+  concurrentUsers: number;
+  predictedCpuPercent: number;
+  predictedRamPercent: number;
+  predictedGpuPercent: number;
+  predictedBandwidthPercent: number;
+  predictedP50Ms: number;
+  predictedP95Ms: number;
+  predictedP99Ms: number;
+  predictedErrorRatePercent: number;
+  primaryBottleneck: string;
+  status: 'Healthy' | 'Degraded' | 'Saturated';
+}
+export interface EscalateSimulationRequest {
+  profile: ComputationalProfileDto;
+  rpsTiers?: number[] | null;
+  optimizationSimulation?: OptimizationSimulationKind | null;
+}
+export interface EscalationReportDto {
+  projectName: string;
+  optimizationApplied: string;
+  eligibleNodeCount: number;
+  eligibleNodeIds: string[];
+  breakingPointRps: number | null;
+  dominantBottleneck: string;
+  summary: string;
+  tiers: EscalationTierDto[];
 }

@@ -25,7 +25,7 @@ export interface TwinSceneCallbacks {
   onArenaResize?: (radius: number, nodeCount: number, direction: 'expand' | 'shrink') => void;
 }
 
-export type CableKind = 'control' | 'data';
+export type CableKind = 'control' | 'data' | 'peer';
 
 export interface TwinCableInfo {
   cableId: string;
@@ -36,6 +36,9 @@ export interface TwinCableInfo {
   connectedCableCount: number;
   controlCount: number;
   dataCount: number;
+  peerCount: number;
+  targetNodeId?: string;
+  targetNodeName?: string;
   rttMs: number | null;
   rps: number;
   avgLatencyMs: number | null;
@@ -46,3 +49,24 @@ export interface TwinCableInfo {
 }
 
 export type TwinAudioMode = 'shallows' | 'simulation' | 'ai-chat';
+
+export interface PeerLinkSpec {
+  id: string;
+  fromNodeId: string;
+  toNodeId: string;
+  label?: string;
+}
+
+export interface CustomPreviewConfig {
+  archetype: ServerArchetype;
+  cores: number;
+  ramGb: number;
+  capabilities: string[];
+}
+
+export interface NodeCableCounts {
+  total: number;
+  control: number;
+  data: number;
+  peer: number;
+}

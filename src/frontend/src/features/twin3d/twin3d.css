@@ -1,21 +1,21 @@
 .twin-shell {
-  --tw-bg: #0b0f17;
-  --tw-panel: #131926;
-  --tw-panel-2: #1b2333;
-  --tw-teal: #2de2c0;
-  --tw-amber: #ffb454;
-  --tw-red: #ff5468;
-  --tw-blue: #39a7ff;
-  --tw-purple: #a78bfa;
-  --tw-text: #e6edf7;
-  --tw-muted: #8a97ad;
-  --tw-glass: rgba(14, 19, 30, 0.72);
-  --tw-glass-border: rgba(138, 151, 173, 0.22);
+  --tw-bg: #090a0d;
+  --tw-panel: #111318;
+  --tw-panel-2: #181b22;
+  --tw-teal: #2cb5a0;
+  --tw-amber: #d99226;
+  --tw-red: #df4c54;
+  --tw-blue: #4c9aff;
+  --tw-purple: #9b87f5;
+  --tw-text: #eceff4;
+  --tw-muted: #8b93a3;
+  --tw-glass: rgba(15, 17, 22, 0.92);
+  --tw-glass-border: #282e3a;
   position: relative;
-  height: calc(100vh - 92px);
+  height: calc(100vh - 82px);
   min-height: 540px;
-  margin: 12px 20px 20px;
-  border-radius: 12px;
+  margin: 10px 16px 16px;
+  border-radius: 4px;
   overflow: hidden;
   border: 1px solid var(--border, #1b2333);
   background: var(--tw-bg);
@@ -55,13 +55,11 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 7px 10px;
+  gap: 6px;
+  padding: 5px 8px;
   background: var(--tw-glass);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 10px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: 4px;
   pointer-events: auto;
 }
 
@@ -87,7 +85,7 @@
   font-size: 11px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 3px;
   border: 1px solid currentColor;
 }
 
@@ -111,8 +109,8 @@
   color: var(--tw-text);
   font: inherit;
   font-size: 12px;
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: 4px 10px;
+  border-radius: 4px;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
@@ -162,15 +160,15 @@
 }
 
 .twin-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
   background: var(--swatch, var(--tw-teal));
-  box-shadow: 0 0 8px var(--swatch, var(--tw-teal));
+  box-shadow: none;
 }
 
 .twin-swatch.dot {
-  border-radius: 50%;
+  border-radius: 2px;
 }
 
 .twin-badge {
@@ -180,7 +178,7 @@
   text-transform: uppercase;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: 3px;
   line-height: 1.5;
 }
 
@@ -223,9 +221,7 @@
   padding: 10px 12px;
   background: var(--tw-glass);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 10px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: 4px;
   pointer-events: none;
   z-index: 4;
   will-change: transform;
@@ -274,9 +270,7 @@
   flex-direction: column;
   background: var(--tw-glass);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 12px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: 4px;
   overflow: hidden;
   z-index: 5;
 }
@@ -319,7 +313,7 @@
   line-height: 1;
   cursor: pointer;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 .twin-close:hover {
@@ -365,15 +359,15 @@
 }
 
 .twin-meter-track {
-  height: 6px;
+  height: 5px;
   background: var(--tw-panel-2);
-  border-radius: 999px;
+  border-radius: 2px;
   overflow: hidden;
 }
 
 .twin-meter-fill {
-  height: 100%;
-  border-radius: 999px;
+  height: 5px;
+  border-radius: 2px;
   background: var(--meter, var(--tw-teal));
   transition: width 0.4s ease, background 0.4s ease;
 }
@@ -393,7 +387,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   background: var(--tw-panel-2);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 .twin-chip.sim {
@@ -423,7 +417,7 @@
   padding: 8px 10px;
   background: var(--tw-panel);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .twin-deploy-info {
@@ -475,7 +469,7 @@
   color: var(--tw-muted);
   background: var(--tw-glass);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 10px;
+  border-radius: 4px;
 }
 
 @media (max-width: 900px) {

@@ -1,10 +1,10 @@
 # ORBIT
 
-ORBIT turns a group of ordinary machines (laptops on a LAN, lab PCs) into a small compute cluster with one control plane and a live dashboard.
+ORBIT is an automated computational profiler, virtual scaling-escalation simulator, distributed workload router/benchmarker, and 3D digital-twin topology workbench. Point it at a project (GitHub repository, local folder, or realistic preset) to discover which internal assets and dependencies drive compute/GPU/bandwidth cost, escalate load across isolated virtual servers without stressing the host machine, and benchmark live routing and failover.
 
-## Current scope: Stage 5 (`v0.5-twin3d`)
+## Current scope: Stage 5.5 (`v0.5.5-profiler`)
 
-Stage 5 adds the stylized 3D Digital Twin, glowing interactive cables, built-in Orbit Terminal, and Undertale-style adaptive audio on top of LOADOUT (Stage 4), the traffic router (Stage 3), workload deployment (Stage 2) and the Stage 1 cluster base:
+Stage 5.5 adds automatic project computational profiling, virtual per-node scaling escalation, live capability editing, Server↔Server East-West cables, global Undertale-style adaptive audio, a flat carbon/graphite UI overhaul, and a first-run guided tour on top of Stages 1–5:
 
 - Control Plane (ASP.NET Core): REST API, SignalR hub, TCP gateway on port `7100`.
 - Worker Agent: registers with a hardware/capability profile, sends heartbeats and telemetry, reconnects with backoff.
@@ -46,7 +46,17 @@ Stage 5 additions:
 - Built-in collapsible Orbit Terminal (`~` / backtick): live commands for `nodes`, `inspect`, `workloads`, `deploy`, `stop`, `route`, `whatif`, `flow`, `preview`, `theme`, `clear`, and `help`.
 - Adaptive Web Audio music (`Shallows`, `Simulation`, `AI Chat`, with drop-in `public/audio/*.mp3` override) and warm retro RPG SFX.
 
-The MLOps latency predictor (Stage 6) and Docker runner are not part of Stage 5 yet.
+Stage 5.5 additions:
+
+- Automatic Project Computational Profiler (`GET /api/profiler/presets`, `POST /api/profiler/analyze`): inspects a GitHub repository URL, local folder, or one of 4 built-in presets (`3d-web-showcase`, `llm-inference-api`, `video-transcoder`, `high-mem-analytics`), calculates its computational profile, ranks project-level Optimization Factors with concrete pipeline fixes, and registers the suggested workload in one click.
+- Analytical Scaling Escalation Simulator (`POST /api/profiler/escalate`): models multi-tier traffic escalation across the live virtual cluster (CPU, RAM, GPU/VRAM, and network bandwidth saturation cliffs) and plots Before-vs-After overlays for pipeline fixes (`compress-3d`, `quantize-model`, `optimize-media`, `add-gpu-node`) with zero host-laptop stress.
+- Isolated Virtual Per-Node Telemetry (`--telemetry-mode virtual`, default): each worker simulates its own hardware utilization from its profile and active reservations rather than mirroring Windows Task Manager (`--telemetry-mode host` remains available for real multi-laptop LAN runs).
+- Live Capability Editing (`PUT /api/nodes/{nodeId}/capabilities`): toggle Real/Simulated capabilities or add/remove tags live from the Infrastructure drawer and 3D Server Inspector, persisted in SQLite and broadcast over SignalR (`CapabilitiesUpdated`).
+- 3D Digital Twin upgrades: Server↔Server East-West glowing peer cables (`Link Servers` mode + `link`/`unlink`/`links` terminal commands + East-West traffic packets), custom Preview Node configurator popover, and fixed Cable Inspector close button.
+- Global Undertale-style adaptive audio (`OrbitAudioProvider` in the topbar): plays across all tabs, auto-arms on first interaction unless muted, transitions smoothly (`1.8s` crossfade) between `Shallows`, `Simulation`, and `AI Chat`, and supports drop-in `public/audio/*.mp3` tracks.
+- Engineering console UI overhaul & replayable 5-step Guided Tour (`? Tour` in the topbar): flat matte carbon/graphite theme, custom SVG ORBIT emblem, quiet topbar telemetry strip.
+
+The MLOps optimization attribution + AI Advisor chat (Stage 6) and Docker runner are not part of Stage 5.5 yet.
 
 Wire protocol: [docs/architecture/worker-protocol.md](docs/architecture/worker-protocol.md).  
 3D model spec: [docs/architecture/3d-model-spec.md](docs/architecture/3d-model-spec.md).
@@ -58,7 +68,7 @@ src/backend/       Orbit.sln: Control Plane, Worker Agent, tests
 src/frontend/      Dashboard (Vite)
 deploy/worker-profiles/   Worker profiles (worker-a-general, worker-b-gpu, worker-c-highmem)
 workloads/orbit-demo-workload/   Demo workload (standalone, not in Orbit.sln)
-scripts/           dev-up.ps1, verify-stage-1.ps1, verify-stage-2.ps1, verify-stage-3.ps1, verify-stage-4.ps1, verify-stage-5.ps1
+scripts/           dev-up.ps1, verify-stage-1.ps1 .. verify-stage-5.ps1, verify-stage-5-5.ps1
 ```
 
 ## Prerequisites
@@ -179,6 +189,25 @@ Covers Stage 1 through Stage 5 in 11 steps. Runs backend tests (`90` tests inclu
 - live failover: policy switch to `InfrastructureAware`, kill one instance by PID -> 15/15 HTTP 200 on survivor; worker B `Offline -> Online` reconnect with A and C unaffected
 
 Logs go to `%TEMP%\orbit-verify-stage5-logs`. Ports `5080`, `5173` and `7100` must be free. Earlier `verify-stage-1..4.ps1` scripts are unchanged.
+
+Note: `verify-stage-5.ps1` asserts the stage string `v0.5-twin3d`, so use `verify-stage-5-5.ps1` against Stage 5.5 builds.
+
+### Stage 5.5 (`v0.5.5-profiler`)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-stage-5-5.ps1
+```
+
+Runs 8 checks covering the Stage 5.5 additions in ~40 seconds:
+
+- backend + `Orbit.DemoWorkload` build, full unit test suite (`94` tests), and frontend Vite build with separate lazy `DigitalTwinPage-*.js` chunk
+- Control Plane + 3 workers online with `stage = "v0.5.5-profiler"` and all 5 feature flags enabled
+- virtual telemetry isolation: verifies `worker-a-general`, `worker-b-gpu`, and `worker-c-highmem` report distinct per-node virtual CPU readings rather than identical host readings
+- live capability editing: `PUT /api/nodes/worker-a-general/capabilities` adds `verify.tag`, confirms persistence + `CapabilitiesUpdated` event, then restores original capabilities
+- automatic profiler + escalation: checks presets, analyzes `3d-web-showcase` (`gpu_graphics` ranked #1), and confirms `compress-3d` reduces 200 RPS predicted P95 latency vs baseline
+- dry-run `POST /api/workloads/preview-placement` selects `worker-b-gpu` with zero DB mutations
+
+Logs go to `%TEMP%\orbit-verify-stage55-logs`. Ports `5080` and `7100` must be free.
 
 ## Multi-laptop LAN demo
 

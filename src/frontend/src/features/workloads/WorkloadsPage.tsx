@@ -10,6 +10,7 @@ import type {
 import { CreateWorkloadForm } from './CreateWorkloadForm';
 import { DecisionTracePanel } from './DecisionTracePanel';
 import { DeploymentsTable } from './DeploymentsTable';
+import { ProjectProfilerPanel } from './ProjectProfilerPanel';
 
 type Override = '' | SchedulingStrategyName;
 interface Banner { tone: 'good' | 'bad' | 'warn'; text: string }
@@ -173,6 +174,8 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
           <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setBanner(null)}>×</button>
         </div>
       )}
+
+      <ProjectProfilerPanel onRegisterWorkload={handleCreate} />
 
       <CreateWorkloadForm onCreate={handleCreate} />
 

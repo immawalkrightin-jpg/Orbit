@@ -127,7 +127,7 @@ export function CreateWorkloadForm({ onCreate }: Props) {
       <div className="panel-head">
         <div>
           <h2>Deployment Studio</h2>
-          <p className="muted">Define a workload, then deploy it onto the best-fitting node.</p>
+          <p className="muted">Use the Project Profiler above to auto-calculate specs from a real repo or folder, or define a custom workload manually. Local process runs use orbit-demo-workload to model scaling safely without stressing your machine.</p>
         </div>
         <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? 'Close' : 'New workload'}

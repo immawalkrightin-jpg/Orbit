@@ -25,6 +25,8 @@ public sealed class LocalProcessWorkloadRunner(
     public string RuntimeName => "process";
     public CapabilityDto AdvertisedCapability => new("runtime.process", "native", IsSimulated: false);
     public int ActiveCount => _running.Count;
+    public int ReservedCpuCores => _running.Values.Sum(r => r.ReservedCpuCores);
+    public long ReservedRamMb => _running.Values.Sum(r => r.ReservedRamMb);
 
     public event Action<WorkloadExitedEvent>? UnexpectedExit;
 
@@ -100,7 +102,7 @@ public sealed class LocalProcessWorkloadRunner(
             return new WorkloadStartResult(false, failure);
         }
 
-        var entry = new RunningInstance(process, port);
+        var entry = new RunningInstance(process, port, Math.Max(0, command.MinCpuCores), Math.Max(0L, command.MinRamMb));
         if (!_running.TryAdd(command.InstanceId, entry))
         {
             KillQuietly(process);
@@ -287,11 +289,13 @@ public sealed class LocalProcessWorkloadRunner(
 
     private sealed record LaunchSpec(string FileName, string ArgumentPrefix, string WorkingDirectory);
 
-    private sealed class RunningInstance(Process process, int port)
+    private sealed class RunningInstance(Process process, int port, int reservedCpuCores, long reservedRamMb)
     {
         public Process Process { get; } = process;
         public string Host => LoopbackHost;
         public int Port { get; } = port;
+        public int ReservedCpuCores { get; } = reservedCpuCores;
+        public long ReservedRamMb { get; } = reservedRamMb;
         public volatile bool Stopping;
     }
 }

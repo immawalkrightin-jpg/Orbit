@@ -1,0 +1,175 @@
+/* Stage 5.5B-2b additions: peer links, preview configurator, inline capability editing.
+   Flat styling: 4px corners, no glow. Safe to merge into twin3d-extras.css. */
+
+/* ---- East-West peer cable badge -------------------------------------------------------- */
+.twin-badge.cable-peer {
+  color: var(--tw-amber, #d99226);
+  background: rgba(217, 146, 38, 0.12);
+  border: 1px solid rgba(217, 146, 38, 0.45);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+/* ---- Link Servers toggle + status banner ----------------------------------------------- */
+.twin-btn.twin-link-btn.active {
+  color: var(--tw-amber, #d99226);
+  border-color: var(--tw-amber, #d99226);
+  background: rgba(217, 146, 38, 0.14);
+  box-shadow: none;
+}
+
+.twin-link-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(640px, calc(100% - 32px));
+  padding: 7px 10px;
+  background: var(--tw-panel, #111318);
+  border: 1px solid rgba(217, 146, 38, 0.55);
+  border-radius: 4px;
+  color: var(--tw-text, #eceff4);
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.twin-link-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(217, 146, 38, 0.16);
+  color: var(--tw-amber, #d99226);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.twin-link-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- Preview Node configurator popover -------------------------------------------------- */
+.twin-preview-popover {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  z-index: 30;
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--tw-panel, #111318);
+  border: 1px solid var(--tw-glass-border, #282e3a);
+  border-radius: 4px;
+  color: var(--tw-text, #eceff4);
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.twin-preview-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.twin-preview-row,
+.twin-preview-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.twin-preview-label {
+  color: var(--tw-muted, #8b93a3);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.twin-preview-seg {
+  display: flex;
+  gap: 6px;
+}
+
+.twin-preview-seg .twin-btn {
+  flex: 1;
+}
+
+.twin-preview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.twin-preview-caps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.twin-preview-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.twin-preview-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* ---- Inline capability editing in the server inspector ---------------------------------- */
+.twin-chip .twin-chip-remove {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tw-muted, #8b93a3);
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.twin-chip .twin-chip-remove:hover:not(:disabled) {
+  background: rgba(223, 76, 84, 0.16);
+  color: var(--tw-red, #df4c54);
+}
+
+.twin-chip .twin-chip-remove:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.twin-chips-quick {
+  margin-top: 8px;
+}
+
+button.twin-chip.twin-chip-add {
+  border: 1px dashed var(--tw-glass-border, #282e3a);
+  background: transparent;
+  color: var(--tw-muted, #8b93a3);
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.twin-chip.twin-chip-add:hover:not(:disabled) {
+  border-color: var(--tw-teal, #2cb5a0);
+  color: var(--tw-teal, #2cb5a0);
+}
+
+button.twin-chip.twin-chip-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

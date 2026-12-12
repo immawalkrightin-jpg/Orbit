@@ -1,7 +1,7 @@
 namespace Orbit.Domain.Nodes;
 
 public enum NodeStatus { Online, Degraded, Offline }
-public enum NodeEventType { Registered, Reconnected, Degraded, Offline, Disconnected }
+public enum NodeEventType { Registered, Reconnected, Degraded, Offline, Disconnected, CapabilitiesUpdated }
 
 public class WorkerNode
 {

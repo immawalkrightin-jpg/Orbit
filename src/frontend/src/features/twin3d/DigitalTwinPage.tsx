@@ -7,6 +7,7 @@ import {
   previewPlacement,
   sendRoutedTestRequest,
   stopDeployment,
+  updateNodeCapabilities,
   utcMs,
 } from '../../shared/api';
 import type {
@@ -22,14 +23,18 @@ import type {
   WorkloadSummaryDto,
 } from '../../shared/types';
 import { useNow } from '../../shared/useOrbitCluster';
+import { useOrbitAudio } from '../../shared/orbitAudioContext';
 import type { OrbitCluster } from '../../shared/useOrbitCluster';
 import { computeTargetRadius } from './arenaGrid';
 import { OrbitCableSystem } from './cableSystem';
-import { OrbitAudioEngine } from './orbitAudioEngine';
 import OrbitTerminal from './OrbitTerminal';
 import { OrbitTwinScene } from './OrbitTwinScene';
+import PreviewNodePopover from './PreviewNodePopover';
 import type {
   CableKind,
+  CustomPreviewConfig,
+  NodeCableCounts,
+  PeerLinkSpec,
   PlacementNodeState,
   ServerArchetype,
   TwinAudioMode,
@@ -38,6 +43,7 @@ import type {
 } from './twinTypes';
 import './twin3d.css';
 import './twin3d-extras.css';
+import './twin3d-peer.css';
 
 const ACTIVE_STATUSES = new Set(['Pending', 'Starting', 'Running', 'Stopping']);
 const ARCHETYPE_CYCLE: ServerArchetype[] = ['general', 'gpu', 'highmem'];
@@ -76,12 +82,15 @@ const WHATIF_PRESETS: Record<ServerArchetype, { label: string; request: PreviewP
   },
 };
 
-type CableCounts = Record<string, { total: number; control: number; data: number }>;
+type CableCounts = Record<string, NodeCableCounts>;
 
 interface PreviewSeed {
   id: string;
   seq: number;
   archetype: ServerArchetype;
+  cores: number;
+  ramGb: number;
+  capabilities: string[];
 }
 
 interface ResizeNote {
@@ -100,11 +109,32 @@ interface WhatIfState {
 
 const simCapability = (key: string): CapabilityDto => ({ key, value: 'simulated', isSimulated: true });
 
-const PREVIEW_SPECS: Record<ServerArchetype, { cores: number; ramMb: number; capabilities: CapabilityDto[] }> = {
-  general: { cores: 8, ramMb: 16384, capabilities: [simCapability('cpu.x64')] },
-  gpu: { cores: 16, ramMb: 32768, capabilities: [simCapability('cpu.x64'), simCapability('gpu.cuda')] },
-  highmem: { cores: 32, ramMb: 131072, capabilities: [simCapability('cpu.x64'), simCapability('storage.high_throughput')] },
+const PREVIEW_DEFAULTS: Record<ServerArchetype, CustomPreviewConfig> = {
+  general: { archetype: 'general', cores: 8, ramGb: 16, capabilities: [] },
+  gpu: { archetype: 'gpu', cores: 16, ramGb: 32, capabilities: ['gpu.cuda'] },
+  highmem: {
+    archetype: 'highmem', cores: 32, ramGb: 128, capabilities: ['memory.tier', 'storage.high_throughput'],
+  },
 };
+
+const QUICK_CAPABILITIES = ['gpu.cuda', 'memory.tier', 'video.hw_encode'];
+
+const capSignature = (capabilities: CapabilityDto[]) =>
+  capabilities.map((capability) => capability.key).sort().join('|');
+
+const samePair = (link: PeerLinkSpec, a: string, b: string) =>
+  (link.fromNodeId === a && link.toNodeId === b) || (link.fromNodeId === b && link.toNodeId === a);
+
+function resolveNodeQuery(list: TwinNodeModel[], raw: string): { node?: TwinNodeModel; error?: string } {
+  const q = raw.trim().toLowerCase();
+  let matches = list.filter((n) => n.nodeId.toLowerCase() === q || n.displayName.toLowerCase() === q);
+  if (matches.length === 0) {
+    matches = list.filter((n) => n.nodeId.toLowerCase().startsWith(q) || n.displayName.toLowerCase().startsWith(q));
+  }
+  if (matches.length === 1) return { node: matches[0] };
+  if (matches.length === 0) return { error: `no node matches "${raw}"` };
+  return { error: `"${raw}" is ambiguous (${matches.map((m) => m.nodeId).join(', ')})` };
+}
 
 function deriveArchetype(node: NodeSummaryDto): ServerArchetype {
   const keys = node.capabilities.map((capability) => capability.key.toLowerCase());
@@ -140,7 +170,11 @@ function toTwinNode(
 }
 
 function buildPreviewNode(seed: PreviewSeed, now: number): TwinNodeModel {
-  const spec = PREVIEW_SPECS[seed.archetype];
+  const spec = {
+    cores: seed.cores,
+    ramMb: seed.ramGb * 1024,
+    capabilities: [simCapability('cpu.x64'), ...seed.capabilities.map((key) => simCapability(key))],
+  };
   const wave = (period: number, phase: number) => 0.5 + 0.5 * Math.sin(now / period + phase + seed.seq * 1.7);
   const cpu = 18 + 42 * wave(7000, 0);
   const usedRam = spec.ramMb * (0.25 + 0.4 * wave(11000, 1.3));
@@ -180,9 +214,15 @@ const formatMs = (value: number | null | undefined) =>
 const formatRps = (value: number | null | undefined) =>
   value === null || value === undefined || !Number.isFinite(value) ? '\u2014' : `${value.toFixed(1)} /s`;
 const meterColor = (percent: number) => (percent > 85 ? '#ff5468' : percent > 65 ? '#ffb454' : '#2de2c0');
-const cableKindLabel = (kind: CableKind) => (kind === 'control' ? 'Control TCP :7100' : 'Data Flow');
-const cablesText = (counts: { total: number; control: number; data: number } | undefined) =>
-  `${counts?.total ?? 0} (${counts?.control ?? 0} ctrl \u00b7 ${counts?.data ?? 0} data)`;
+const cableKindLabel = (kind: CableKind) =>
+  (kind === 'control' ? 'Control TCP :7100' : kind === 'peer' ? 'East-West Peer' : 'Data Flow');
+const cableTitle = (cable: TwinCableInfo) =>
+  (cable.kind === 'peer'
+    ? `${cable.nodeName} \u2194 ${cable.targetNodeName ?? cable.targetNodeId ?? '?'}`
+    : `Control Hub \u2194 ${cable.nodeName}`);
+const cablesText = (counts: NodeCableCounts | undefined) =>
+  `${counts?.total ?? 0} (${counts?.control ?? 0} ctrl \u00b7 ${counts?.data ?? 0} data`
+  + `${(counts?.peer ?? 0) > 0 ? ` \u00b7 ${counts?.peer} peer` : ''})`;
 
 function ramPercent(node: TwinNodeModel): number {
   return node.totalRamMb > 0 ? (node.liveUsedRamMb / node.totalRamMb) * 100 : 0;
@@ -228,7 +268,7 @@ function Meter({ label, percent, detail }: { label: string; percent: number; det
 
 interface CableTelemetryProps {
   cable: TwinCableInfo;
-  counts: { total: number; control: number; data: number } | undefined;
+  counts: NodeCableCounts | undefined;
   detailed?: boolean;
 }
 
@@ -236,11 +276,12 @@ function CableTelemetry({ cable, counts, detailed = false }: CableTelemetryProps
   const total = counts?.total ?? cable.connectedCableCount;
   const control = counts?.control ?? cable.controlCount;
   const data = counts?.data ?? cable.dataCount;
+  const peer = counts?.peer ?? cable.peerCount;
   const circuit = cable.circuitState ? String(cable.circuitState) : '\u2014';
   return (
     <>
       <div className="twin-cable-count">
-        <b>{total}</b> cables connected <span>({control} ctrl {'\u00b7'} {data} data)</span>
+        <b>{total}</b> cables connected <span>({control} ctrl {'\u00b7'} {data} data{peer > 0 ? ` \u00b7 ${peer} peer` : ''})</span>
       </div>
       <dl className="twin-kv">
         <dt>Status</dt><dd>{cable.status}</dd>
@@ -266,17 +307,18 @@ function CableTelemetry({ cable, counts, detailed = false }: CableTelemetryProps
 
 interface CableInspectorProps {
   cable: TwinCableInfo;
-  counts: { total: number; control: number; data: number } | undefined;
+  counts: NodeCableCounts | undefined;
   onInspectServer: (nodeId: string) => void;
+  onDisconnect: () => void;
   onClose: () => void;
 }
 
-function CableInspector({ cable, counts, onInspectServer, onClose }: CableInspectorProps) {
+function CableInspector({ cable, counts, onInspectServer, onDisconnect, onClose }: CableInspectorProps) {
   return (
     <aside className="twin-inspector twin-cable-inspector" aria-label="Cable inspector">
       <div className="twin-inspector-head">
         <div className="twin-inspector-title">
-          <strong>Control Hub {'\u2194'} {cable.nodeName}</strong>
+          <strong>{cableTitle(cable)}</strong>
           <div className="twin-badge-row">
             <span className={`twin-badge cable-${cable.kind}`}>{cableKindLabel(cable.kind)}</span>
             <StatusBadge status={cable.status} />
@@ -299,9 +341,29 @@ function CableInspector({ cable, counts, onInspectServer, onClose }: CableInspec
             </div>
           )}
         </section>
-        <button type="button" className="twin-btn primary twin-block-btn" onClick={() => onInspectServer(cable.nodeId)}>
-          Inspect Server
-        </button>
+        {cable.kind === 'peer' ? (
+          <>
+            <button type="button" className="twin-btn primary twin-block-btn" onClick={() => onInspectServer(cable.nodeId)}>
+              Inspect {cable.nodeName}
+            </button>
+            {cable.targetNodeId && (
+              <button
+                type="button"
+                className="twin-btn primary twin-block-btn"
+                onClick={() => onInspectServer(cable.targetNodeId as string)}
+              >
+                Inspect {cable.targetNodeName ?? cable.targetNodeId}
+              </button>
+            )}
+            <button type="button" className="twin-btn danger twin-block-btn" onClick={onDisconnect}>
+              Disconnect Link
+            </button>
+          </>
+        ) : (
+          <button type="button" className="twin-btn primary twin-block-btn" onClick={() => onInspectServer(cable.nodeId)}>
+            Inspect Server
+          </button>
+        )}
       </div>
     </aside>
   );
@@ -309,16 +371,52 @@ function CableInspector({ cable, counts, onInspectServer, onClose }: CableInspec
 
 interface InspectorProps {
   node: TwinNodeModel;
-  cables: { total: number; control: number; data: number } | undefined;
+  cables: NodeCableCounts | undefined;
   stopping: Set<string>;
   error: string | null;
   onStop: (instanceId: string) => void;
+  onCapabilitiesSaved: (nodeId: string, capabilities: CapabilityDto[]) => void;
   onClose: () => void;
 }
 
-function ServerInspector({ node, cables, stopping, error, onStop, onClose }: InspectorProps) {
+function ServerInspector({ node, cables, stopping, error, onStop, onCapabilitiesSaved, onClose }: InspectorProps) {
   const cpu = node.liveCpuPercent;
   const ram = ramPercent(node);
+  const [capBusy, setCapBusy] = useState(false);
+  const [capError, setCapError] = useState<string | null>(null);
+  const editable = !node.isPreview;
+
+  const saveCapabilities = async (next: CapabilityDto[]) => {
+    setCapBusy(true);
+    setCapError(null);
+    try {
+      const updated = await updateNodeCapabilities(node.nodeId, next);
+      onCapabilitiesSaved(node.nodeId, updated.capabilities);
+    } catch (caught) {
+      setCapError(caught instanceof Error ? caught.message : 'Failed to update capabilities');
+    } finally {
+      setCapBusy(false);
+    }
+  };
+
+  const removeCapability = (key: string) => {
+    if (
+      key.toLowerCase() === 'runtime.process'
+      && !window.confirm('Removing runtime.process may stop this node from hosting workloads. Remove it anyway?')
+    ) {
+      return;
+    }
+    void saveCapabilities(node.capabilities.filter((capability) => capability.key !== key));
+  };
+
+  const addCapability = (key: string) => {
+    if (node.capabilities.some((capability) => capability.key === key)) return;
+    void saveCapabilities([...node.capabilities, simCapability(key)]);
+  };
+
+  const missingQuickCaps = QUICK_CAPABILITIES.filter(
+    (key) => !node.capabilities.some((capability) => capability.key === key),
+  );
   return (
     <aside className="twin-inspector" aria-label="Server inspector">
       <div className="twin-inspector-head">
@@ -365,10 +463,39 @@ function ServerInspector({ node, cables, stopping, error, onStop, onClose }: Ins
                   <span className={`twin-badge ${capability.isSimulated ? 'sim' : 'real'}`}>
                     {capability.isSimulated ? 'SIM' : 'Real'}
                   </span>
+                  {editable && (
+                    <button
+                      type="button"
+                      className="twin-chip-remove"
+                      disabled={capBusy}
+                      onClick={() => removeCapability(capability.key)}
+                      aria-label={`Remove ${capability.key}`}
+                      title={`Remove ${capability.key}`}
+                    >
+                      {'\u00d7'}
+                    </button>
+                  )}
                 </span>
               ))}
             </div>
           )}
+          {editable && missingQuickCaps.length > 0 && (
+            <div className="twin-chips twin-chips-quick">
+              {missingQuickCaps.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="twin-chip twin-chip-add"
+                  disabled={capBusy}
+                  onClick={() => addCapability(key)}
+                >
+                  + {key}
+                </button>
+              ))}
+            </div>
+          )}
+          {capBusy && <div className="twin-empty">Updating capabilities{'\u2026'}</div>}
+          {capError && <div className="twin-error">{capError}</div>}
         </section>
         <section>
           <h4 className="twin-section-title">Running deployments ({node.activeInstances.length})</h4>
@@ -450,11 +577,17 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
   const [loadoutRunning, setLoadoutRunning] = useState(false);
   const [whatIf, setWhatIf] = useState<WhatIfState | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [audioOverride, setAudioOverride] = useState<TwinAudioMode | 'auto'>('auto');
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const [soundVolume, setSoundVolume] = useState(0.55);
+  const [peerLinks, setPeerLinks] = useState<PeerLinkSpec[]>([]);
+  const [linkMode, setLinkMode] = useState(false);
+  const [linkSourceId, setLinkSourceId] = useState<string | null>(null);
+  const [previewPopoverOpen, setPreviewPopoverOpen] = useState(false);
+  const [capOverrides, setCapOverrides] = useState<Record<string, CapabilityDto[]>>({});
 
-  const audioRef = useRef<OrbitAudioEngine | null>(null);
+  const audio = useOrbitAudio();
+  const audioRef = useRef(audio);
+  const peerLinksRef = useRef<PeerLinkSpec[]>([]);
+  const linkModeRef = useRef(false);
+  const linkSourceRef = useRef<string | null>(null);
   const lastHoverNodeRef = useRef<string | null>(null);
   const lastHoverCableRef = useRef<string | null>(null);
   const lastSelectCableRef = useRef<string | null>(null);
@@ -462,33 +595,67 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
   const prevNodeStatusRef = useRef<Map<string, string>>(new Map());
 
   const isSimulationActive = dataFlowActive || loadoutRunning;
-  const effectiveAudioMode: TwinAudioMode =
-    audioOverride === 'auto' ? (isSimulationActive ? 'simulation' : 'shallows') : audioOverride;
+  const effectiveAudioMode: TwinAudioMode = audio.effectiveMode;
 
-  // ---- Audio engine lifecycle (disposed on unmount so leaving the tab silences it) ---------
+  // ---- Global audio (engine, theme and volume live in the app-level topbar) -----------------
 
   useEffect(() => {
-    const audio = new OrbitAudioEngine();
     audioRef.current = audio;
-    return () => {
-      audio.dispose();
-      if (audioRef.current === audio) audioRef.current = null;
-    };
-  }, []);
+  }, [audio]);
 
   useEffect(() => {
-    audioRef.current?.setTheme(effectiveAudioMode);
-  }, [effectiveAudioMode]);
-
-  useEffect(() => {
-    audioRef.current?.setVolume(soundVolume);
-  }, [soundVolume]);
+    audio.setSimulationActive(dataFlowActive);
+    return () => audio.setSimulationActive(false);
+  }, [audio, dataFlowActive]);
 
   useEffect(() => {
     if (prevFlowRef.current === dataFlowActive) return;
     prevFlowRef.current = dataFlowActive;
-    audioRef.current?.playFlowToggle(dataFlowActive);
+    audioRef.current.playFlowToggle(dataFlowActive);
   }, [dataFlowActive]);
+
+  useEffect(() => {
+    peerLinksRef.current = peerLinks;
+  }, [peerLinks]);
+
+  // ---- Server <-> Server link mode ---------------------------------------------------------
+
+  const handleLinkPick = useCallback((nodeId: string) => {
+    const source = linkSourceRef.current;
+    if (!source) {
+      linkSourceRef.current = nodeId;
+      setLinkSourceId(nodeId);
+      audioRef.current.playServerSelect();
+      return;
+    }
+    if (source === nodeId) {
+      linkSourceRef.current = null;
+      setLinkSourceId(null);
+      return;
+    }
+    const existing = peerLinksRef.current.some((link) => samePair(link, source, nodeId));
+    const next = existing
+      ? peerLinksRef.current.filter((link) => !samePair(link, source, nodeId))
+      : [...peerLinksRef.current, { id: `${source}--${nodeId}`, fromNodeId: source, toNodeId: nodeId }];
+    peerLinksRef.current = next;
+    setPeerLinks(next);
+    linkSourceRef.current = null;
+    setLinkSourceId(null);
+    audioRef.current.playCableSelect();
+  }, []);
+
+  const toggleLinkMode = useCallback(() => {
+    const next = !linkModeRef.current;
+    linkModeRef.current = next;
+    setLinkMode(next);
+    linkSourceRef.current = null;
+    setLinkSourceId(null);
+    if (next) {
+      cablesRef.current?.setSelectedCable(null);
+      setSelectedCable(null);
+      setSelectedId(null);
+    }
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -579,9 +746,16 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           cablesRef.current?.setHighlightedNode(nodeId);
         },
         onSelectNode: (nodeId: string | null) => {
+          if (linkModeRef.current && nodeId !== null) {
+            handleLinkPick(nodeId);
+            return;
+          }
           if (nodeId !== null) audioRef.current?.playServerSelect();
+          if (nodeId) {
+            cablesRef.current?.setSelectedCable(null);
+            setSelectedCable(null);
+          }
           setSelectedId(nodeId);
-          if (nodeId) setSelectedCable(null);
         },
         onArenaResize: (radius, nodeCount, direction) => {
           audioRef.current?.playArenaResize(direction);
@@ -626,7 +800,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
       sceneRef.current = null;
       setScene(null);
     };
-  }, []);
+  }, [handleLinkPick]);
 
   const instancesByNode = useMemo(() => {
     const map = new Map<string, DeploymentInstanceDto[]>();
@@ -640,9 +814,31 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
   }, [deployments]);
 
   const realNodes = useMemo(
-    () => nodes.map((node) => toTwinNode(node, latestSampleByNode[node.nodeId], instancesByNode.get(node.nodeId) ?? [])),
-    [nodes, latestSampleByNode, instancesByNode],
+    () => nodes.map((node) => {
+      const override = capOverrides[node.nodeId];
+      const source = override ? { ...node, capabilities: override } : node;
+      return toTwinNode(source, latestSampleByNode[node.nodeId], instancesByNode.get(node.nodeId) ?? []);
+    }),
+    [nodes, latestSampleByNode, instancesByNode, capOverrides],
   );
+
+  // Drop a local capability override once the cluster snapshot has caught up with it.
+  useEffect(() => {
+    setCapOverrides((previous) => {
+      const ids = Object.keys(previous);
+      if (ids.length === 0) return previous;
+      const next = { ...previous };
+      let changed = false;
+      ids.forEach((id) => {
+        const live = nodes.find((node) => node.nodeId === id);
+        if (!live || capSignature(live.capabilities) === capSignature(previous[id])) {
+          delete next[id];
+          changed = true;
+        }
+      });
+      return changed ? next : previous;
+    });
+  }, [nodes]);
 
   useEffect(() => {
     const previous = prevNodeStatusRef.current;
@@ -674,25 +870,43 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
   useEffect(() => {
     const cables = cablesRef.current;
     if (!scene || !cables) return;
-    cables.sync(twinNodes, routingStats, isSimulationActive);
+    cables.sync(twinNodes, routingStats, isSimulationActive, peerLinks);
     setCableCounts(cables.getCableCountsByNode());
-  }, [scene, twinNodes, routingStats, isSimulationActive]);
+  }, [scene, twinNodes, routingStats, isSimulationActive, peerLinks]);
 
   useEffect(() => {
     scene?.setHubSpinBoost(isSimulationActive ? 3.2 : 1.0);
   }, [scene, isSimulationActive]);
 
   useEffect(() => {
-    scene?.setSelectedNode(selectedId);
-  }, [scene, selectedId]);
+    scene?.setSelectedNode(linkMode && linkSourceId ? linkSourceId : selectedId);
+  }, [scene, selectedId, linkMode, linkSourceId]);
 
   useEffect(() => {
     const exists = (nodeId: string) => twinNodes.some((node) => node.nodeId === nodeId);
     if (selectedId && !exists(selectedId)) setSelectedId(null);
     if (hoveredId && !exists(hoveredId)) setHoveredId(null);
-    if (selectedCable && !exists(selectedCable.nodeId)) setSelectedCable(null);
-    if (hoveredCable && !exists(hoveredCable.nodeId)) setHoveredCable(null);
+    if (selectedCable && (!exists(selectedCable.nodeId) || (selectedCable.targetNodeId && !exists(selectedCable.targetNodeId)))) {
+      setSelectedCable(null);
+    }
+    if (hoveredCable && (!exists(hoveredCable.nodeId) || (hoveredCable.targetNodeId && !exists(hoveredCable.targetNodeId)))) {
+      setHoveredCable(null);
+    }
   }, [twinNodes, selectedId, hoveredId, selectedCable, hoveredCable]);
+
+  // Peer links to removed preview nodes are dropped; real nodes keep their links across reconnects.
+  useEffect(() => {
+    const exists = (nodeId: string) => twinNodes.some((node) => node.nodeId === nodeId);
+    const alive = (nodeId: string) => !nodeId.startsWith('preview-') || exists(nodeId);
+    setPeerLinks((previous) => {
+      const next = previous.filter((link) => alive(link.fromNodeId) && alive(link.toNodeId));
+      return next.length === previous.length ? previous : next;
+    });
+    if (linkSourceRef.current && !alive(linkSourceRef.current)) {
+      linkSourceRef.current = null;
+      setLinkSourceId(null);
+    }
+  }, [twinNodes]);
 
   // ---- Data flow simulation ----------------------------------------------------------------
 
@@ -727,6 +941,25 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     }, VISUAL_BURST_MS);
     return () => window.clearInterval(interval);
   }, [dataFlowActive, flowTargetName, flowRps]);
+
+  // East-West peer traffic: glowing packets on every peer cable whose endpoints are both online,
+  // alongside either flow mode (real routed requests or visual demo bursts).
+  useEffect(() => {
+    if (!dataFlowActive) return undefined;
+    const interval = window.setInterval(() => {
+      const cables = cablesRef.current;
+      if (!cables) return;
+      const current = twinNodesRef.current;
+      peerLinksRef.current.forEach((link) => {
+        const from = current.find((node) => node.nodeId === link.fromNodeId);
+        const to = current.find((node) => node.nodeId === link.toNodeId);
+        if (from?.status === 'Online' && to?.status === 'Online') {
+          cables.emitPeerBurst(link.fromNodeId, link.toNodeId, 2, 16 + Math.random() * 14);
+        }
+      });
+    }, VISUAL_BURST_MS);
+    return () => window.clearInterval(interval);
+  }, [dataFlowActive]);
 
   const startFlow = useCallback(async (workloadQuery?: string, rps?: number): Promise<string> => {
     let workload: WorkloadSummaryDto | null = null;
@@ -821,15 +1054,26 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
 
   // ---- Previews, audio, terminal -----------------------------------------------------------
 
-  const addPreview = useCallback((archetype?: ServerArchetype): string => {
+  const createPreview = useCallback((config: CustomPreviewConfig): string => {
     if (previewSeeds.length >= MAX_PREVIEWS) return `Cannot add preview: limit of ${MAX_PREVIEWS} reached.`;
     previewCounter.current += 1;
     const seq = previewCounter.current;
-    const kind = archetype ?? ARCHETYPE_CYCLE[(seq - 1) % ARCHETYPE_CYCLE.length];
     const id = `preview-${seq}`;
-    setPreviewSeeds((previous) => [...previous, { id, seq, archetype: kind }]);
-    return `Added Preview Node ${seq} (${ARCHETYPE_LABEL[kind]}) as ${id}.`;
+    setPreviewSeeds((previous) => [...previous, {
+      id,
+      seq,
+      archetype: config.archetype,
+      cores: config.cores,
+      ramGb: config.ramGb,
+      capabilities: [...config.capabilities],
+    }]);
+    return `Added Preview Node ${seq} (${ARCHETYPE_LABEL[config.archetype]} \u00b7 ${config.cores}c / ${config.ramGb} GB) as ${id}.`;
   }, [previewSeeds.length]);
+
+  const addPreview = useCallback((archetype?: ServerArchetype): string => {
+    const kind = archetype ?? ARCHETYPE_CYCLE[previewCounter.current % ARCHETYPE_CYCLE.length];
+    return createPreview(PREVIEW_DEFAULTS[kind]);
+  }, [createPreview]);
 
   const removePreview = useCallback((): string => {
     const last = previewSeeds[previewSeeds.length - 1];
@@ -846,10 +1090,43 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
   }, [previewSeeds.length]);
 
   const setAudioMode = useCallback((mode: TwinAudioMode | 'auto'): string => {
-    setAudioOverride(mode);
+    audioRef.current.setOverride(mode);
     return mode === 'auto'
       ? 'Theme set to auto (follows simulation state).'
       : `Theme locked to ${AUDIO_LABEL[mode]}.`;
+  }, []);
+
+  const linkNodes = useCallback((fromQuery: string, toQuery: string): string => {
+    const a = resolveNodeQuery(twinNodesRef.current, fromQuery);
+    if (!a.node) return `Cannot link: ${a.error}.`;
+    const b = resolveNodeQuery(twinNodesRef.current, toQuery);
+    if (!b.node) return `Cannot link: ${b.error}.`;
+    const from = a.node;
+    const to = b.node;
+    if (from.nodeId === to.nodeId) return 'Cannot link a node to itself.';
+    if (peerLinksRef.current.some((link) => samePair(link, from.nodeId, to.nodeId))) {
+      return `Cannot link: ${from.displayName} and ${to.displayName} are already linked.`;
+    }
+    const link: PeerLinkSpec = { id: `${from.nodeId}--${to.nodeId}`, fromNodeId: from.nodeId, toNodeId: to.nodeId };
+    peerLinksRef.current = [...peerLinksRef.current, link];
+    setPeerLinks(peerLinksRef.current);
+    audioRef.current.playCableSelect();
+    return `Linked ${from.displayName} \u2194 ${to.displayName} (East-West peer cable).`;
+  }, []);
+
+  const unlinkNodes = useCallback((fromQuery: string, toQuery: string): string => {
+    const a = resolveNodeQuery(twinNodesRef.current, fromQuery);
+    if (!a.node) return `Cannot unlink: ${a.error}.`;
+    const b = resolveNodeQuery(twinNodesRef.current, toQuery);
+    if (!b.node) return `Cannot unlink: ${b.error}.`;
+    const from = a.node;
+    const to = b.node;
+    if (!peerLinksRef.current.some((link) => samePair(link, from.nodeId, to.nodeId))) {
+      return `No peer link between ${from.displayName} and ${to.displayName}.`;
+    }
+    peerLinksRef.current = peerLinksRef.current.filter((link) => !samePair(link, from.nodeId, to.nodeId));
+    setPeerLinks(peerLinksRef.current);
+    return `Unlinked ${from.displayName} \u2194 ${to.displayName}.`;
   }, []);
 
   const toggleTerminal = useCallback(() => setTerminalOpen((open) => !open), []);
@@ -868,6 +1145,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
   }, []);
 
   const selectNode = useCallback((nodeId: string | null) => {
+    cablesRef.current?.setSelectedCable(null);
     setSelectedCable(null);
     setSelectedId(nodeId);
   }, []);
@@ -918,6 +1196,24 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     setStopError(null);
   }, []);
 
+  const closeCableInspector = useCallback(() => {
+    cablesRef.current?.setSelectedCable(null);
+    setSelectedCable(null);
+  }, []);
+
+  const disconnectPeerCable = useCallback((cableId: string) => {
+    const next = peerLinksRef.current.filter((link) => `peer:${link.id}` !== cableId);
+    peerLinksRef.current = next;
+    setPeerLinks(next);
+    cablesRef.current?.setSelectedCable(null);
+    setSelectedCable(null);
+    setHoveredCable(null);
+  }, []);
+
+  const handleCapabilitiesSaved = useCallback((nodeId: string, capabilities: CapabilityDto[]) => {
+    setCapOverrides((previous) => ({ ...previous, [nodeId]: capabilities }));
+  }, []);
+
   const arenaRadius = computeTargetRadius(twinNodes.length);
   const hoveredNode = hoveredId ? twinNodes.find((node) => node.nodeId === hoveredId) ?? null : null;
   const selectedNode = selectedId ? twinNodes.find((node) => node.nodeId === selectedId) ?? null : null;
@@ -965,8 +1261,9 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           <button
             type="button"
             className="twin-btn primary"
-            onClick={() => addPreview()}
+            onClick={() => setPreviewPopoverOpen((open) => !open)}
             disabled={previewNodes.length >= MAX_PREVIEWS}
+            aria-expanded={previewPopoverOpen}
           >
             + Preview Node
           </button>
@@ -980,6 +1277,14 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           </button>
           <button type="button" className="twin-btn" onClick={() => scene?.resetCamera()} disabled={!scene}>
             Reset Camera
+          </button>
+          <button
+            type="button"
+            className={`twin-btn twin-link-btn${linkMode ? ' active' : ''}`}
+            onClick={toggleLinkMode}
+            aria-pressed={linkMode}
+          >
+            Link Servers
           </button>
           <span className="twin-hint">Drag to orbit {'\u00b7'} Scroll to zoom</span>
         </div>
@@ -1040,38 +1345,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
         <div className="twin-hud-group">
           <button
             type="button"
-            className={`twin-btn twin-audio-btn${soundEnabled ? ' active' : ''}`}
-            aria-pressed={soundEnabled}
-            onClick={async () => {
-              const ok = await audioRef.current?.setEnabled(!soundEnabled);
-              setSoundEnabled(Boolean(ok));
-            }}
-          >
-            Sound: {soundEnabled ? 'On' : 'Off'}
-          </button>
-          <select
-            className={`twin-select twin-theme-select mode-${effectiveAudioMode}`}
-            value={audioOverride}
-            onChange={(e) => setAudioOverride(e.target.value as TwinAudioMode | 'auto')}
-            aria-label="Audio theme"
-          >
-            <option value="auto">Theme: Auto ({AUDIO_LABEL[effectiveAudioMode]})</option>
-            <option value="shallows">Theme: Shallows</option>
-            <option value="simulation">Theme: Simulation</option>
-            <option value="ai-chat">Theme: AI Chat</option>
-          </select>
-          <input
-            type="range"
-            className="twin-volume"
-            min={0}
-            max={100}
-            value={Math.round(soundVolume * 100)}
-            onChange={(e) => setSoundVolume(Number(e.target.value) / 100)}
-            aria-label="Audio volume"
-            title="Volume"
-          />
-          <button
-            type="button"
             className={`twin-btn${terminalOpen ? ' active' : ''}`}
             onClick={toggleTerminal}
             aria-pressed={terminalOpen}
@@ -1088,6 +1361,26 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           <button type="button" className="twin-btn tiny" onClick={clearWhatIf}>Clear</button>
         </div>
       )}
+
+      {linkMode && (
+        <div className="twin-link-banner" role="status">
+          <span className="twin-link-tag">Link</span>
+          <span className="twin-link-text">
+            {linkSourceId
+              ? `Linking from ${nodeLabel(linkSourceId)} \u2014 click target server to connect or disconnect`
+              : 'Select source server to link...'}
+          </span>
+          <button type="button" className="twin-btn tiny" onClick={toggleLinkMode}>Done</button>
+        </div>
+      )}
+
+      <PreviewNodePopover
+        open={previewPopoverOpen}
+        onClose={() => setPreviewPopoverOpen(false)}
+        onAdd={(config) => {
+          createPreview(config);
+        }}
+      />
 
       {hoveredNode && (
         <div className="twin-hover-card" ref={hoverCardRef}>
@@ -1110,7 +1403,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
       {!hoveredNode && hoveredCable && (
         <div className="twin-hover-card twin-cable-card" ref={hoverCardRef}>
           <div className="twin-card-head">
-            <span className="twin-card-title">Control Hub {'\u2194'} {hoveredCable.nodeName}</span>
+            <span className="twin-card-title">{cableTitle(hoveredCable)}</span>
             <span className={`twin-badge cable-${hoveredCable.kind}`}>{cableKindLabel(hoveredCable.kind)}</span>
           </div>
           <CableTelemetry cable={hoveredCable} counts={cableCounts[hoveredCable.nodeId]} />
@@ -1119,11 +1412,13 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
 
       {selectedNode && (
         <ServerInspector
+          key={selectedNode.nodeId}
           node={selectedNode}
           cables={cableCounts[selectedNode.nodeId]}
           stopping={stopping}
           error={stopError}
           onStop={handleStop}
+          onCapabilitiesSaved={handleCapabilitiesSaved}
           onClose={closeInspector}
         />
       )}
@@ -1133,7 +1428,8 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           cable={selectedCable}
           counts={cableCounts[selectedCable.nodeId]}
           onInspectServer={selectNode}
-          onClose={() => setSelectedCable(null)}
+          onDisconnect={() => disconnectPeerCable(selectedCable.cableId)}
+          onClose={closeCableInspector}
         />
       )}
 
@@ -1143,12 +1439,15 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
         nodes={twinNodes}
         workloads={workloads}
         cableCounts={cableCounts}
+        peerLinks={peerLinks}
         dataFlowActive={dataFlowActive}
         audioMode={effectiveAudioMode}
         onSelectNode={selectNode}
         onAddPreview={addPreview}
         onRemovePreview={removePreview}
         onClearPreviews={clearPreviews}
+        onLinkNodes={linkNodes}
+        onUnlinkNodes={unlinkNodes}
         onStartFlow={startFlow}
         onStopFlow={stopFlow}
         onRunWhatIf={runWhatIf}

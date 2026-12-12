@@ -30,6 +30,34 @@ public class NodeRepository(OrbitDbContext db) : INodeRepository
         db.ChangeTracker.Clear();
     }
 
+    public async Task<WorkerNode?> UpdateCapabilitiesAsync(string nodeId, IReadOnlyCollection<NodeCapability> capabilities, CancellationToken ct)
+    {
+        // Deduplicate by trimmed key (case-insensitive, last wins) into fresh rows, so the caller's objects are never tracked.
+        var byKey = new Dictionary<string, NodeCapability>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in capabilities)
+        {
+            var key = c.Key?.Trim();
+            if (string.IsNullOrEmpty(key)) continue;
+            byKey[key] = new NodeCapability { NodeId = nodeId, Key = key, Value = c.Value, IsSimulated = c.IsSimulated };
+        }
+        var caps = byKey.Values.ToList();
+
+        db.ChangeTracker.Clear();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        if (!await db.Nodes.AnyAsync(n => n.NodeId == nodeId, ct)) return null;
+
+        await db.Capabilities.Where(c => c.NodeId == nodeId).ExecuteDeleteAsync(ct);
+        db.Capabilities.AddRange(caps);
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        db.ChangeTracker.Clear();
+
+        return await db.Nodes.AsNoTracking().Include(n => n.Capabilities)
+            .SingleOrDefaultAsync(n => n.NodeId == nodeId, ct);
+    }
+
     public async Task RecordTelemetryAsync(NodeTelemetrySnapshot snapshot, int maxRetainedPerNode = 500, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

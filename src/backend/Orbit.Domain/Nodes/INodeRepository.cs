@@ -7,6 +7,10 @@ public interface INodeRepository
     Task UpdateNodeHealthAsync(string nodeId, NodeStatus status, DateTimeOffset lastSeenUtc, double? lastRttMs, CancellationToken ct);
     Task AddEventAsync(NodeEvent nodeEvent, CancellationToken ct);
 
+    /// <summary>Replaces a node's capabilities. Returns the updated node, or null when the node does not exist.</summary>
+    Task<WorkerNode?> UpdateCapabilitiesAsync(string nodeId, IReadOnlyCollection<NodeCapability> capabilities, CancellationToken ct) =>
+        Task.FromResult<WorkerNode?>(null);
+
     Task<List<WorkerNode>> GetAllNodesAsync(CancellationToken ct);
     Task<(WorkerNode Node, NodeTelemetrySnapshot? Latest)?> GetNodeWithLatestTelemetryAsync(string nodeId, CancellationToken ct);
     Task<bool> NodeExistsAsync(string nodeId, CancellationToken ct);

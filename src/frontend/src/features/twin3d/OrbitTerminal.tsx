@@ -7,7 +7,7 @@ import type {
   SchedulingStrategyName,
   WorkloadSummaryDto,
 } from '../../shared/types';
-import type { ServerArchetype, TwinAudioMode, TwinNodeModel } from './twinTypes';
+import type { NodeCableCounts, PeerLinkSpec, ServerArchetype, TwinAudioMode, TwinNodeModel } from './twinTypes';
 
 export type TerminalTone = 'cmd' | 'ok' | 'info' | 'warn' | 'err';
 
@@ -16,13 +16,16 @@ export interface OrbitTerminalProps {
   onToggle: () => void;
   nodes: TwinNodeModel[];
   workloads: WorkloadSummaryDto[];
-  cableCounts: Record<string, { total: number; control: number; data: number }>;
+  cableCounts: Record<string, NodeCableCounts>;
+  peerLinks: PeerLinkSpec[];
   dataFlowActive: boolean;
   audioMode: TwinAudioMode;
   onSelectNode: (nodeId: string | null) => void;
   onAddPreview: (archetype?: ServerArchetype) => string;
   onRemovePreview: () => string;
   onClearPreviews: () => string;
+  onLinkNodes: (fromQuery: string, toQuery: string) => string;
+  onUnlinkNodes: (fromQuery: string, toQuery: string) => string;
   onStartFlow: (workloadQuery?: string, rps?: number) => Promise<string>;
   onStopFlow: () => string;
   onRunWhatIf: (target: string, strategy?: SchedulingStrategyName) => Promise<string>;
@@ -217,7 +220,8 @@ const COMMANDS: Record<string, CommandHandler> = {
           `${ram.toFixed(0)}%`,
           node.liveRttMs === null || node.liveRttMs === undefined ? '\u2014' : `${node.liveRttMs.toFixed(1)}ms`,
           String(node.activeInstances.length),
-          String(cableCounts[node.nodeId]?.total ?? 0),
+          String(cableCounts[node.nodeId]?.total ?? 0)
+            + ((cableCounts[node.nodeId]?.peer ?? 0) > 0 ? ` (${cableCounts[node.nodeId].peer} peer)` : ''),
         ]);
       });
       const lines = formatTable(rows, [false, false, true, true, true, true, true]);
@@ -408,6 +412,44 @@ const COMMANDS: Record<string, CommandHandler> = {
         ctx.print('Usage: preview add [general|gpu|highmem] | preview remove | preview clear', 'warn');
         return;
       }
+      ctx.print(message, toneFor(message));
+    },
+  },
+  links: {
+    usage: 'links',
+    summary: 'List Server \u2194 Server peer cables',
+    run: (_args, ctx) => {
+      const { peerLinks, nodes } = ctx.props;
+      if (peerLinks.length === 0) {
+        ctx.print("No peer links. Use 'link <nodeA> <nodeB>'.", 'warn');
+        return;
+      }
+      ctx.print(`${peerLinks.length} peer link${peerLinks.length === 1 ? '' : 's'}:`, 'info');
+      peerLinks.forEach((link) =>
+        ctx.print(`  ${nodeName(nodes, link.fromNodeId)} \u2194 ${nodeName(nodes, link.toNodeId)}  [${link.id}]`, 'ok'));
+    },
+  },
+  link: {
+    usage: 'link <nodeA> <nodeB>',
+    summary: 'Connect two servers with an East-West peer cable',
+    run: (args, ctx) => {
+      if (args.length < 2) {
+        ctx.print('Usage: link <nodeA> <nodeB>', 'warn');
+        return;
+      }
+      const message = ctx.props.onLinkNodes(args[0], args[1]);
+      ctx.print(message, toneFor(message));
+    },
+  },
+  unlink: {
+    usage: 'unlink <nodeA> <nodeB>',
+    summary: 'Remove the peer cable between two servers',
+    run: (args, ctx) => {
+      if (args.length < 2) {
+        ctx.print('Usage: unlink <nodeA> <nodeB>', 'warn');
+        return;
+      }
+      const message = ctx.props.onUnlinkNodes(args[0], args[1]);
       ctx.print(message, toneFor(message));
     },
   },

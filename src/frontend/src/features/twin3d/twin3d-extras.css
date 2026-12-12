@@ -1,38 +1,38 @@
 /* Stage 5C: sub-HUD, What-If banner, cable cards, Orbit Terminal. Load after twin3d.css. */
 
 .twin-shell {
-  --tw-cyan: #4be8ff;
+  --tw-cyan: #4cc3e0;
   --tw-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* ---------- sub-HUD ---------- */
 .twin-hud-sub {
   position: absolute;
-  top: 64px;
+  top: 52px;
   left: 12px;
   right: 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
   z-index: 3;
 }
 .twin-hud-sub > * { pointer-events: auto; }
 /* keep the right-hand inspector clear of the second HUD row */
-.twin-shell:has(.twin-hud-sub) .twin-inspector { top: 112px; }
+.twin-shell:has(.twin-hud-sub) .twin-inspector { top: 96px; }
 
 .twin-select {
   appearance: auto;
   color-scheme: dark;
   max-width: 220px;
-  padding: 5px 8px;
+  padding: 4px 10px;
   font: inherit;
   font-size: 12px;
   color: var(--tw-text);
   background: var(--tw-panel-2);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
 }
 .twin-select:hover:not(:disabled),
@@ -47,15 +47,15 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 4px 10px;
   font: inherit;
   font-size: 12px;
   color: var(--tw-text);
   background: var(--tw-panel-2);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .twin-flow-btn:hover:not(:disabled),
 .twin-block-btn:hover:not(:disabled) { border-color: var(--tw-cyan); color: var(--tw-cyan); }
@@ -64,8 +64,7 @@
 .twin-flow-btn.active {
   color: var(--tw-cyan);
   border-color: var(--tw-cyan);
-  background: rgba(75, 232, 255, 0.12);
-  box-shadow: 0 0 12px rgba(75, 232, 255, 0.45), inset 0 0 8px rgba(75, 232, 255, 0.18);
+  background: rgba(76, 195, 224, 0.12);
 }
 .twin-block-btn { width: 100%; margin-top: 8px; }
 .twin-flow-mode { font-family: var(--tw-mono); font-size: 11px; color: var(--tw-muted); }
@@ -80,45 +79,21 @@
   color: var(--tw-amber);
   background: var(--tw-glass);
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: 3px;
   animation: twin-loadout-pulse 1.8s ease-in-out infinite;
 }
 @keyframes twin-loadout-pulse {
-  50% { color: var(--tw-cyan); box-shadow: 0 0 12px rgba(75, 232, 255, 0.4); }
+  50% { color: var(--tw-cyan); border-color: var(--tw-cyan); }
 }
 
 .twin-btn.active { color: var(--tw-teal); border-color: var(--tw-teal); background: rgba(45, 226, 192, 0.12); }
-.twin-btn.tiny { padding: 2px 8px; font-size: 11px; border-radius: 6px; }
-
-/* ---------- theme pill ---------- */
-.twin-theme-pill {
-  --pill: var(--tw-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  font-family: var(--tw-mono);
-  font-size: 11px;
-  color: var(--pill);
-  background: var(--tw-glass);
-  border: 1px solid var(--pill);
-  border-radius: 999px;
-}
-.twin-theme-pill.mode-shallows { --pill: var(--tw-teal); }
-.twin-theme-pill.mode-simulation {
-  --pill: var(--tw-cyan);
-  box-shadow: 0 0 10px rgba(75, 232, 255, 0.35), inset 0 -2px 0 var(--tw-amber);
-}
-.twin-theme-pill.mode-ai-chat {
-  --pill: var(--tw-purple);
-  background: linear-gradient(90deg, rgba(167, 139, 250, 0.2), rgba(255, 180, 84, 0.12));
-}
+.twin-btn.tiny { padding: 2px 8px; font-size: 11px; border-radius: 3px; }
 
 /* ---------- What-If banner ---------- */
 .twin-whatif-banner {
   --note: var(--tw-purple);
   position: absolute;
-  top: 112px;
+  top: 96px;
   left: 12px;
   max-width: min(560px, calc(100% - 24px));
   display: flex;
@@ -128,9 +103,7 @@
   font-size: 12px;
   background: var(--tw-glass);
   border: 1px solid var(--note);
-  border-radius: 999px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: 4px;
   z-index: 3;
 }
 .twin-whatif-banner:is(.ok, .succeeded) { --note: var(--tw-teal); }
@@ -145,27 +118,25 @@
   position: absolute;
   background: var(--tw-glass);
   border: 1px solid var(--tw-glass-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .twin-cable-card {
   top: 0;
   left: 0;
   width: 232px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   pointer-events: none;
   z-index: 4;
 }
 .twin-cable-inspector {
-  top: 112px;
+  top: 96px;
   right: 12px;
   width: min(360px, calc(100% - 24px));
-  max-height: calc(100% - 176px);
+  max-height: calc(100% - 160px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 4px;
   z-index: 5;
 }
 .twin-cable-count {
@@ -176,11 +147,11 @@
   font-family: var(--tw-mono);
   font-size: 11px;
   color: var(--tw-cyan);
-  background: rgba(75, 232, 255, 0.1);
-  border-radius: 999px;
+  background: rgba(76, 195, 224, 0.1);
+  border-radius: 3px;
 }
 .twin-badge.cable-control { color: var(--tw-teal); border: 1px solid var(--tw-teal); background: rgba(45, 226, 192, 0.12); }
-.twin-badge.cable-data { color: var(--tw-cyan); border: 1px solid var(--tw-cyan); background: rgba(75, 232, 255, 0.12); }
+.twin-badge.cable-data { color: var(--tw-cyan); border: 1px solid var(--tw-cyan); background: rgba(76, 195, 224, 0.12); }
 .twin-circuit { font-family: var(--tw-mono); font-weight: 600; }
 .twin-shell .circuit-closed { color: var(--tw-teal); }
 .twin-shell .circuit-halfopen,
@@ -197,11 +168,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: rgba(11, 15, 23, 0.88);
+  background: rgba(15, 17, 22, 0.95);
   border: 1px solid var(--tw-glass-border);
-  border-radius: 12px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: 4px;
   z-index: 4;
 }
 .twin-terminal-head {
@@ -219,7 +188,7 @@
   cursor: pointer;
 }
 .twin-terminal-title { font-size: 12px; font-weight: 600; }
-.twin-terminal-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tw-teal); box-shadow: 0 0 8px var(--tw-teal); }
+.twin-terminal-dot { flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--tw-teal); box-shadow: none; }
 .twin-terminal-meta { margin-left: auto; font-family: var(--tw-mono); font-size: 11px; color: var(--tw-muted); }
 .twin-terminal-output {
   max-height: min(220px, 30vh);
@@ -272,86 +241,11 @@
 
 @media (max-width: 900px) {
   /* the top HUD stacks here, so the rows below move down */
-  .twin-hud-sub { top: 112px; }
-  .twin-whatif-banner { top: 160px; border-radius: 10px; }
+  .twin-hud-sub { top: 96px; }
+  .twin-whatif-banner { top: 144px; border-radius: 4px; }
   .twin-cable-inspector { top: auto; bottom: 64px; left: 12px; width: auto; max-height: 55%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .twin-loadout-pill { animation: none; }
 }
-
-/* ---------- Stage 5D: audio controls ---------- */
-.twin-audio-btn {
-  min-width: 84px;
-  transition: border-color 0.15s, color 0.15s, box-shadow 0.15s, background 0.15s;
-}
-.twin-audio-btn:hover:not(:disabled) { border-color: var(--tw-teal); color: var(--tw-teal); }
-.twin-audio-btn.active {
-  color: var(--tw-cyan);
-  border-color: var(--tw-teal);
-  background: linear-gradient(135deg, rgba(45, 226, 192, 0.16), rgba(75, 232, 255, 0.12));
-  box-shadow: 0 0 12px rgba(45, 226, 192, 0.42), inset 0 0 8px rgba(75, 232, 255, 0.16);
-}
-
-.twin-theme-select {
-  --accent: var(--tw-muted);
-  max-width: 190px;
-  padding: 4px 8px;
-  font-family: var(--tw-mono);
-  font-size: 11px;
-  border-color: var(--accent);
-}
-.twin-theme-select:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.15); }
-.twin-theme-select.mode-shallows { --accent: var(--tw-teal); color: var(--tw-teal); }
-.twin-theme-select.mode-simulation {
-  --accent: var(--tw-cyan);
-  color: var(--tw-cyan);
-  box-shadow: 0 0 10px rgba(75, 232, 255, 0.3), inset 0 -2px 0 var(--tw-amber);
-}
-.twin-theme-select.mode-ai-chat {
-  --accent: var(--tw-purple);
-  color: var(--tw-purple);
-  background: linear-gradient(90deg, rgba(167, 139, 250, 0.18), rgba(255, 180, 84, 0.1)), var(--tw-panel-2);
-}
-
-.twin-volume {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 68px;
-  height: 4px;
-  margin: 0 2px;
-  padding: 0;
-  background: var(--tw-panel-2);
-  border: 1px solid var(--tw-glass-border);
-  border-radius: 999px;
-  outline: none;
-  cursor: pointer;
-  accent-color: var(--tw-teal);
-  transition: opacity 0.15s;
-}
-.twin-volume::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  background: var(--tw-teal);
-  border: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(45, 226, 192, 0.6);
-}
-.twin-volume::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  background: var(--tw-teal);
-  border: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(45, 226, 192, 0.6);
-}
-.twin-volume::-moz-range-track { height: 4px; background: transparent; }
-/* dimmed while sound is off */
-.twin-audio-btn:not(.active) ~ .twin-volume { opacity: 0.45; }
-.twin-volume:hover,
-.twin-volume:focus-visible { opacity: 1 !important; }
-.twin-volume:focus-visible,
-.twin-audio-btn:focus-visible,
-.twin-theme-select:focus-visible { outline: 2px solid var(--tw-cyan); outline-offset: 2px; }

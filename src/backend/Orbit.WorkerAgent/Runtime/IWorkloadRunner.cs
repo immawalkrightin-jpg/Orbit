@@ -13,6 +13,12 @@ public interface IWorkloadRunner : IAsyncDisposable
     CapabilityDto AdvertisedCapability { get; }
     int ActiveCount { get; }
 
+    /// <summary>CPU cores reserved by running workloads (drives virtual telemetry). Defaults to 0 for fakes.</summary>
+    int ReservedCpuCores => 0;
+
+    /// <summary>RAM in MB reserved by running workloads (drives virtual telemetry). Defaults to 0 for fakes.</summary>
+    long ReservedRamMb => 0;
+
     /// <summary>Raised when a running workload dies without having been stopped through this runner.</summary>
     event Action<WorkloadExitedEvent>? UnexpectedExit;
 

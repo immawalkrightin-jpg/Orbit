@@ -1,13 +1,16 @@
 using Orbit.Contracts.Nodes;
 using Orbit.Contracts.Protocol;
+using Orbit.ControlPlane.Hubs;
 using Orbit.Domain.Nodes;
 using Orbit.Infrastructure.Persistence;
 
 namespace Orbit.ControlPlane.Modules.Nodes;
 
+public record UpdateNodeCapabilitiesRequest(List<CapabilityDto> Capabilities);
+
 public static class NodeEndpoints
 {
-    private const string Stage = "v0.5-twin3d";
+    private const string Stage = "v0.5.5-profiler";
 
     public static void MapNodeEndpoints(this IEndpointRouteBuilder app)
     {
@@ -54,6 +57,47 @@ public static class NodeEndpoints
             if (!await repo.NodeExistsAsync(nodeId, ct)) return Results.NotFound();
             var rows = await repo.GetTelemetryAsync(nodeId, Math.Clamp(limit, 1, 300), ct);
             return Results.Ok(rows.Select(NodeMapper.ToSample).ToList());
+        });
+
+        api.MapPut("/nodes/{nodeId}/capabilities", async (
+            string nodeId,
+            UpdateNodeCapabilitiesRequest req,
+            INodeRepository repo,
+            IRealtimeBroadcaster broadcaster,
+            CancellationToken ct) =>
+        {
+            if (req.Capabilities is null)
+                return Results.BadRequest(new { error = "Capabilities are required." });
+            if (req.Capabilities.Any(c => c is null || string.IsNullOrWhiteSpace(c.Key)))
+                return Results.BadRequest(new { error = "Capability key is required." });
+
+            var caps = req.Capabilities
+                .Select(c => new NodeCapability
+                {
+                    NodeId = nodeId,
+                    Key = c.Key.Trim(),
+                    Value = string.IsNullOrWhiteSpace(c.Value) ? "true" : c.Value.Trim(),
+                    IsSimulated = c.IsSimulated
+                })
+                .ToList();
+
+            var updated = await repo.UpdateCapabilitiesAsync(nodeId, caps, ct);
+            if (updated is null) return Results.NotFound();
+
+            var evt = new NodeEvent
+            {
+                NodeId = nodeId,
+                EventType = NodeEventType.CapabilitiesUpdated,
+                Message = $"Updated capabilities ({updated.Capabilities.Count}): " +
+                          string.Join(", ", updated.Capabilities.Select(c => c.Key)),
+                OccurredAtUtc = DateTimeOffset.UtcNow
+            };
+            await repo.AddEventAsync(evt, ct);
+
+            await broadcaster.BroadcastNodeUpdatedAsync(NodeMapper.ToSummary(updated), ct);
+            await broadcaster.BroadcastNodeEventLoggedAsync(NodeMapper.ToEventDto(evt), ct);
+
+            return Results.Ok(NodeMapper.ToSummary(updated));
         });
     }
 }

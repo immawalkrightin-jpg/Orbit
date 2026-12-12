@@ -1,4 +1,6 @@
 import type {
+  AnalyzeProjectRequest, CapabilityDto, ComputationalProfileDto, EscalateSimulationRequest, EscalationReportDto,
+  ProfilerPresetSummaryDto,
   CreateWorkloadRequest, DeployWorkloadResponse, DeploymentInstanceDto, ExperimentComparisonDto, ExperimentRunDto,
   HealthDto, NodeDetailDto, NodeEventDto,
   NodeSummaryDto, PlacementDecisionDto, PreviewPlacementRequest, RouteProbeResult, RoutingPolicyDto, RoutingSnapshotDto, RoutingStrategyName,
@@ -170,4 +172,30 @@ export async function previewPlacement(req: PreviewPlacementRequest): Promise<Pl
   const response = await fetch('/api/workloads/preview-placement', { method: 'POST', ...jsonBody(req) });
   if (!response.ok) throw new Error(await errorMessage(response));
   return (await response.json()) as PlacementDecisionDto;
+}
+
+// ---------- Stage 5.5: live capabilities & computational profiler ----------
+export async function updateNodeCapabilities(
+  nodeId: string, capabilities: CapabilityDto[],
+): Promise<NodeSummaryDto> {
+  const response = await fetch(`${nodeUrl(nodeId)}/capabilities`, {
+    method: 'PUT',
+    ...jsonBody({ capabilities }),
+  });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as NodeSummaryDto;
+}
+
+export const fetchProfilerPresets = () => get<ProfilerPresetSummaryDto[]>('/api/profiler/presets');
+
+export async function analyzeProject(req: AnalyzeProjectRequest): Promise<ComputationalProfileDto> {
+  const response = await fetch('/api/profiler/analyze', { method: 'POST', ...jsonBody(req) });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as ComputationalProfileDto;
+}
+
+export async function runEscalationSimulation(req: EscalateSimulationRequest): Promise<EscalationReportDto> {
+  const response = await fetch('/api/profiler/escalate', { method: 'POST', ...jsonBody(req) });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return (await response.json()) as EscalationReportDto;
 }

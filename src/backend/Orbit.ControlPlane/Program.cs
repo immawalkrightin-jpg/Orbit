@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Orbit.ControlPlane.Hubs;
 using Orbit.ControlPlane.Modules.Loadout;
 using Orbit.ControlPlane.Modules.Nodes;
+using Orbit.ControlPlane.Modules.Profiler;
 using Orbit.ControlPlane.Modules.Routing;
 using Orbit.ControlPlane.Modules.Workloads;
 using Orbit.Domain.Experiments;
@@ -40,6 +41,9 @@ builder.Services.AddHostedService<ActiveHealthProberService>();
 // Stage 4: LOADOUT experiments (repository, async load generator + endpoints)
 builder.Services.AddScoped<IExperimentRepository, ExperimentRepository>();
 builder.Services.AddSingleton<LoadoutRunnerService>();
+
+// Stage 5.5A-2: project profiler + analytical escalation simulator
+builder.Services.AddSingleton<ProjectSourceScanner>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -83,5 +87,6 @@ app.MapNodeEndpoints();
 app.MapWorkloadEndpoints();
 app.MapRoutingEndpoints();
 app.MapLoadoutEndpoints();
+app.MapProfilerEndpoints();
 
 app.Run();

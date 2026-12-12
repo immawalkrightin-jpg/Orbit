@@ -25,7 +25,7 @@ const BPM: Record<TwinAudioMode, number> = { shallows: 86, simulation: 126, 'ai-
 
 const SCHEDULER_MS = 40;
 const LOOKAHEAD_S = 0.13;
-const CROSSFADE_S = 1.2;
+const CROSSFADE_S = 1.8;
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
@@ -58,14 +58,15 @@ const REPLIES: readonly Phrase[] = [
   [[8, 76, 2], [10, 73, 2], [14, 74, 4]],
 ];
 
-// One HEAD request per URL for the lifetime of the page.
+// One HEAD request per URL for the lifetime of the page. The Vite dev server answers unknown paths with the
+// SPA index.html (200 + text/html), so only a genuine audio/* content type counts as an existing track.
 const trackProbes = new Map<string, Promise<boolean>>();
 
 function probeTrack(url: string): Promise<boolean> {
   let probe = trackProbes.get(url);
   if (!probe) {
     probe = fetch(url, { method: 'HEAD' })
-      .then((res) => res.ok && !(res.headers.get('content-type') ?? '').includes('text/html'))
+      .then((res) => res.ok && (res.headers.get('content-type') ?? '').toLowerCase().startsWith('audio/'))
       .catch(() => false);
     trackProbes.set(url, probe);
   }
@@ -82,7 +83,7 @@ export class OrbitAudioEngine {
   private haltTimer: number | undefined;
   private enabled = false;
   private disposed = false;
-  private volume = 0.55;
+  private volume = 0.72;
   private theme: TwinAudioMode = 'shallows';
   /** undefined = still probing, null = procedural, element = drop-in mp3. */
   private tracks: Partial<Record<TwinAudioMode, HTMLAudioElement | null>> = {};
@@ -176,14 +177,18 @@ export class OrbitAudioEngine {
     const out = this.sfxReady('server-hover', 85);
     if (!out) return;
     const scale = [62, 65, 67, 69, 72];
-    this.pluck(hz(scale[Math.abs(index) % scale.length]), out.at, 0.075, 0.2, out.bus);
+    const base = scale[Math.abs(index) % scale.length];
+    // Shimmer is the fifth (pitch class), folded down when it would leave the warm D4-C5 register.
+    const fifth = base + 7 <= 72 ? base + 7 : base - 5;
+    this.pluck(hz(base), out.at, 0.13, 0.36, out.bus);
+    this.playMusicBox(hz(fifth), out.at + 0.028, 0.13, 0.14, out.bus);
   }
 
   playServerSelect(): void {
     const out = this.sfxReady('server-select', 60);
     if (!out) return;
-    this.playWarmPulse(hz(69), out.at, 0.12, 0.14, out.bus);
-    this.playWarmPulse(hz(74), out.at + 0.07, 0.28, 0.14, out.bus);
+    this.playWarmPulse(hz(69), out.at, 0.12, 0.24, out.bus);
+    this.playWarmPulse(hz(74), out.at + 0.07, 0.28, 0.24, out.bus);
   }
 
   playCableHover(connectedCount: number): void {
@@ -191,35 +196,35 @@ export class OrbitAudioEngine {
     if (!out) return;
     const count = Math.min(5, Math.max(2, connectedCount));
     [62, 65, 69, 72, 76].slice(0, count).forEach((note, i) => {
-      this.playMusicBox(hz(note), out.at + i * 0.032, 0.35, 0.13, out.bus);
+      this.playMusicBox(hz(note), out.at + i * 0.032, 0.35, 0.26, out.bus);
     });
   }
 
   playCableSelect(): void {
     const out = this.sfxReady('cable-select', 60);
     if (!out) return;
-    this.playRhodesChord([hz(65), hz(72)], out.at, 0.55, 0.3, out.bus);
+    this.playRhodesChord([hz(65), hz(72)], out.at, 0.55, 0.51, out.bus);
   }
 
   playArenaResize(direction: 'expand' | 'shrink'): void {
     const out = this.sfxReady('arena', 180);
     if (!out) return;
     const notes = direction === 'expand' ? [62, 69, 74] : [69, 65, 62];
-    notes.forEach((note, i) => this.playMusicBox(hz(note), out.at + i * 0.075, 0.4, 0.18, out.bus));
+    notes.forEach((note, i) => this.playMusicBox(hz(note), out.at + i * 0.075, 0.4, 0.31, out.bus));
   }
 
   playFlowToggle(active: boolean): void {
     const out = this.sfxReady('flow', 120);
     if (!out) return;
     const notes = active ? [65, 69, 74] : [69, 65];
-    notes.forEach((note, i) => this.playWarmPulse(hz(note), out.at + i * 0.085, 0.2, 0.13, out.bus));
+    notes.forEach((note, i) => this.playWarmPulse(hz(note), out.at + i * 0.085, 0.2, 0.22, out.bus));
   }
 
   playFaultAlert(): void {
     const out = this.sfxReady('fault', 2000);
     if (!out) return;
-    this.playTriBass(hz(55), out.at, 0.14, 0.4, out.bus);
-    this.playTriBass(hz(51), out.at + 0.17, 0.24, 0.4, out.bus);
+    this.playTriBass(hz(55), out.at, 0.14, 0.68, out.bus);
+    this.playTriBass(hz(51), out.at + 0.17, 0.24, 0.68, out.bus);
   }
 
   private sfxReady(key: string, cooldownMs: number): { bus: Bus; at: number } | null {
@@ -252,9 +257,9 @@ export class OrbitAudioEngine {
 
     const master = gain(0, ctx.destination);
     const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -18;
+    compressor.threshold.value = -8;
     compressor.knee.value = 24;
-    compressor.ratio.value = 3;
+    compressor.ratio.value = 2.5;
     compressor.attack.value = 0.01;
     compressor.release.value = 0.25;
     compressor.connect(master);
@@ -411,29 +416,29 @@ export class OrbitAudioEngine {
 
     if (mode === 'shallows') {
       LEITMOTIF[bar].forEach(([at, note, length]) => {
-        if (at === beat) this.playMusicBox(hz(note), time, s * length + 0.5, 0.2, bus);
+        if (at === beat) this.playMusicBox(hz(note), time, s * length + 0.5, 0.36, bus);
       });
-      if (beat % 4 === 2) this.playMusicBox(hz(chord[(beat - 2) / 4]), time, s * 4, 0.055, bus);
-      if (beat === 0) this.playRhodesChord(chord.map(hz), time, s * 16, 0.17, bus);
-      if (beat === 0 || beat === 10) this.playTriBass(hz(root), time, s * (beat === 0 ? 8 : 5), 0.17, bus);
+      if (beat % 4 === 2) this.playMusicBox(hz(chord[(beat - 2) / 4]), time, s * 4, 0.11, bus);
+      if (beat === 0) this.playRhodesChord(chord.map(hz), time, s * 16, 0.28, bus);
+      if (beat === 0 || beat === 10) this.playTriBass(hz(root), time, s * (beat === 0 ? 8 : 5), 0.30, bus);
     } else if (mode === 'simulation') {
       LEITMOTIF[bar].forEach(([at, note, length]) => {
-        if (at === beat) this.playWarmPulse(hz(note), time, s * length * 0.95, 0.11, bus);
+        if (at === beat) this.playWarmPulse(hz(note), time, s * length * 0.95, 0.22, bus);
       });
       if (beat % 2 === 0) {
         // Octave bounce, using the fifth where an octave would climb above A3.
         const upper = root + 12 <= 57 ? root + 12 : root + 7;
-        this.playTriBass(hz(beat % 4 === 0 ? root : upper), time, s * 1.7, 0.2, bus);
+        this.playTriBass(hz(beat % 4 === 0 ? root : upper), time, s * 1.7, 0.34, bus);
       }
-      if (beat % 8 === 0) this.playSoftDrum('kick', time, 0.28, bus);
-      if (beat % 4 === 2) this.playSoftDrum('hat', time, 0.045, bus);
+      if (beat % 8 === 0) this.playSoftDrum('kick', time, 0.42, bus);
+      if (beat % 4 === 2) this.playSoftDrum('hat', time, 0.08, bus);
     } else {
       const t = beat % 4 === 2 ? time + s * 0.66 : time; // swung off-beats
-      if (beat === 0) this.playRhodesChord(chord.map(hz), t, s * 9, 0.24, bus);
-      if (beat === 10) this.playRhodesChord(chord.map(hz), t, s * 5, 0.14, bus);
-      if (beat % 4 === 0) this.playTriBass(hz(WALK[bar][beat / 4]), t, s * 3.4, 0.17, bus);
+      if (beat === 0) this.playRhodesChord(chord.map(hz), t, s * 9, 0.38, bus);
+      if (beat === 10) this.playRhodesChord(chord.map(hz), t, s * 5, 0.24, bus);
+      if (beat % 4 === 0) this.playTriBass(hz(WALK[bar][beat / 4]), t, s * 3.4, 0.30, bus);
       REPLIES[bar].forEach(([at, note, length]) => {
-        if (at === beat) this.playMusicBox(hz(note), t, s * length + 0.3, 0.11, bus);
+        if (at === beat) this.playMusicBox(hz(note), t, s * length + 0.3, 0.22, bus);
       });
     }
   }

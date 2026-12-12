@@ -3,6 +3,8 @@ import { InfrastructurePage } from '../features/infrastructure/InfrastructurePag
 import { LoadoutPage } from '../features/loadout/LoadoutPage';
 import { RoutingPage } from '../features/routing/RoutingPage';
 import { WorkloadsPage } from '../features/workloads/WorkloadsPage';
+import { GuidedTour, hasSeenTour, markTourSeen } from '../shared/GuidedTour';
+import { OrbitAudioProvider, useOrbitAudio, type GlobalAudioMode } from '../shared/orbitAudioContext';
 import { useOrbitCluster } from '../shared/useOrbitCluster';
 
 const DigitalTwinPage = lazy(() => import('../features/twin3d/DigitalTwinPage'));
@@ -15,11 +17,27 @@ const TABS = [
   { key: 'digitalTwin', label: '3D Twin' },
 ];
 
+const MODE_LABEL: Record<GlobalAudioMode, string> = {
+  shallows: 'Shallows',
+  simulation: 'Simulation',
+  'ai-chat': 'AI Chat',
+};
+
 export default function App() {
   // Lifted here so switching tabs never drops the SignalR connection.
   const cluster = useOrbitCluster();
+  return (
+    <OrbitAudioProvider cluster={cluster}>
+      <AppShell cluster={cluster} />
+    </OrbitAudioProvider>
+  );
+}
+
+function AppShell({ cluster }: { cluster: ReturnType<typeof useOrbitCluster> }) {
+  const audio = useOrbitAudio();
   const { health, capabilities, connectionState, nodes } = cluster;
   const [activeTab, setActiveTab] = useState('infrastructure');
+  const [tourOpen, setTourOpen] = useState(() => !hasSeenTour());
   const online = nodes.filter((n) => n.status === 'Online').length;
   const healthTone = health?.status === 'Healthy' ? 'good' : 'bad';
   const liveTone = connectionState === 'Connected' ? 'good' : connectionState === 'Disconnected' ? 'bad' : 'warn';
@@ -31,7 +49,15 @@ export default function App() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <strong className="brand">Orbit</strong>
+        <div className="brand">
+          <svg className="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.32" />
+            <ellipse cx="12" cy="12" rx="9.5" ry="4.1" transform="rotate(-28 12 12)" fill="none" stroke="var(--accent)" strokeWidth="1.5" />
+            <rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1" fill="currentColor" />
+            <rect x="17.8" y="6.2" width="2.8" height="2.8" rx="0.5" fill="var(--accent)" />
+          </svg>
+          <span className="brand-word">ORBIT</span>
+        </div>
         <nav>
           {visibleTabs.map((tab) => (
             <button
@@ -45,15 +71,69 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v0.5-twin3d'}`}</span>
+        <span className="version">{`ORBIT ${capabilities?.stage ?? 'v0.5.5-profiler'}`}</span>
       </aside>
       <div className="main">
         <header className="topbar">
-          <span className={`pill ${healthTone}`} title={health ? `Database ${health.database}` : undefined}>
-            Control Plane: {health?.status ?? 'Unreachable'}
-          </span>
-          <span className={`pill ${liveTone}`}>SignalR: {connectionState}</span>
-          <span className="count num">{online} / {nodes.length} Online</span>
+          <div className="topbar-telemetry">
+            <span className="topbar-metric" title={health ? `Database ${health.database}` : undefined}>
+              <span className="topbar-k">CONTROL PLANE</span>
+              <b className={healthTone}>{health?.status ?? 'Unreachable'}</b>
+            </span>
+            <span className="topbar-sep" aria-hidden="true" />
+            <span className="topbar-metric">
+              <span className="topbar-k">SIGNALR</span>
+              <b className={liveTone}>{connectionState}</b>
+            </span>
+            <span className="topbar-sep" aria-hidden="true" />
+            <span className="topbar-metric">
+              <span className="topbar-k">NODES</span>
+              <b className="num">{online}/{nodes.length}</b>
+            </span>
+          </div>
+          <div className="topbar-controls">
+          <div className="topbar-audio" role="group" aria-label="Global sound controls" data-audio-control>
+            <button
+              type="button"
+              className="topbar-audio-btn"
+              aria-pressed={audio.enabled}
+              title={audio.enabled ? 'Mute sound' : 'Turn sound on'}
+              onClick={() => void audio.toggleEnabled()}
+            >
+              {audio.enabled ? 'Sound: On' : 'Muted'}
+            </button>
+            <select
+              className="topbar-audio-select"
+              aria-label="Music theme"
+              value={audio.override}
+              onChange={(e) => audio.setOverride(e.target.value as GlobalAudioMode | 'auto')}
+            >
+              <option value="auto">{`Auto (${MODE_LABEL[audio.effectiveMode]})`}</option>
+              <option value="shallows">Shallows</option>
+              <option value="simulation">Simulation</option>
+              <option value="ai-chat">AI Chat</option>
+            </select>
+            <input
+              type="range"
+              className="topbar-audio-vol"
+              aria-label="Volume"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(audio.volume * 100)}
+              title={`Volume ${Math.round(audio.volume * 100)}%`}
+              onChange={(e) => audio.setVolume(Number(e.target.value) / 100)}
+            />
+          </div>
+          <button
+            type="button"
+            className="topbar-tour-btn"
+            title="Replay the ORBIT walkthrough"
+            onClick={() => setTourOpen(true)}
+          >
+            ? Tour
+          </button>
+          </div>
         </header>
         {current === 'workloads' && <WorkloadsPage cluster={cluster} />}
         {current === 'routing' && <RoutingPage cluster={cluster} />}
@@ -64,6 +144,15 @@ export default function App() {
           </Suspense>
         )}
         {current === 'infrastructure' && <InfrastructurePage cluster={cluster} />}
+        <GuidedTour
+          open={tourOpen}
+          visibleTabs={visibleTabs.map((t) => t.key)}
+          onSelectTab={setActiveTab}
+          onClose={() => {
+            markTourSeen();
+            setTourOpen(false);
+          }}
+        />
       </div>
     </div>
   );

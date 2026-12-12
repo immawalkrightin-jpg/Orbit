@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchNodeDetail, fetchNodeTelemetry, utcMs } from '../../shared/api';
-import type { NodeDetailDto, TelemetrySampleDto } from '../../shared/types';
+import { fetchNodeDetail, fetchNodeTelemetry, updateNodeCapabilities, utcMs } from '../../shared/api';
+import type { CapabilityDto, NodeDetailDto, TelemetrySampleDto } from '../../shared/types';
 import { useNow, type OrbitCluster } from '../../shared/useOrbitCluster';
 import { formatLocal } from './EventTimeline';
 import { formatAgo, lastSeenMs, StatusBadge } from './NodeCard';
 import { TelemetryCharts } from './TelemetryCharts';
+import '../workloads/profiler.css';
 
 const MAX_POINTS = 60;
 
@@ -13,6 +14,131 @@ function mergeSamples(a: TelemetrySampleDto[], b: TelemetrySampleDto[]) {
   const byTime = new Map<number, TelemetrySampleDto>();
   for (const s of [...a, ...b]) byTime.set(utcMs(s.capturedAtUtc), s);
   return [...byTime.entries()].sort(([x], [y]) => x - y).map(([, s]) => s).slice(-MAX_POINTS);
+}
+
+const QUICK_CAPABILITIES = ['gpu.cuda', 'memory.tier', 'video.hw_encode', 'storage.high_throughput'];
+
+/** Live editor: every add / remove / toggle is saved immediately and broadcast to all dashboards. */
+function CapabilityEditor({ nodeId, capabilities }: { nodeId: string; capabilities: CapabilityDto[] }) {
+  const [override, setOverride] = useState<CapabilityDto[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [key, setKey] = useState('');
+  const [value, setValue] = useState('true');
+  const [simulated, setSimulated] = useState(true);
+
+  // Whenever the server-side list changes (SignalR NodeUpdated or a reload), it wins over the local copy.
+  useEffect(() => {
+    setOverride(null);
+  }, [capabilities]);
+
+  const current = override ?? capabilities;
+
+  const save = async (next: CapabilityDto[]): Promise<boolean> => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const updated = await updateNodeCapabilities(nodeId, next);
+      setOverride(updated.capabilities);
+      return true;
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : 'Could not save capabilities');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addCapability = async (rawKey: string, rawValue: string, isSimulated: boolean, fromForm: boolean) => {
+    const trimmed = rawKey.trim();
+    if (!trimmed) {
+      setSaveError('Capability key is required.');
+      return;
+    }
+    if (current.some((c) => c.key.toLowerCase() === trimmed.toLowerCase())) {
+      setSaveError(`'${trimmed}' is already on this node.`);
+      return;
+    }
+    const ok = await save([...current, { key: trimmed, value: rawValue.trim() || 'true', isSimulated }]);
+    if (ok && fromForm) {
+      setKey('');
+      setValue('true');
+    }
+  };
+
+  const remove = async (capability: CapabilityDto) => {
+    if (capability.key === 'runtime.process' &&
+      !window.confirm('runtime.process is advertised by the worker runtime. Removing it can make this node ineligible '
+        + 'for process workloads. Remove anyway?')) return;
+    await save(current.filter((c) => c.key !== capability.key));
+  };
+
+  const toggle = (capability: CapabilityDto) =>
+    save(current.map((c) => (c.key === capability.key ? { ...c, isSimulated: !c.isSimulated } : c)));
+
+  const missingQuick = QUICK_CAPABILITIES.filter((q) => !current.some((c) => c.key.toLowerCase() === q));
+
+  return (
+    <div className="cap-editor">
+      {current.length === 0 ? (
+        <p className="muted">No capabilities reported.</p>
+      ) : (
+        <table className="cap-table">
+          <thead>
+            <tr><th>Key</th><th>Value</th><th>Source</th><th aria-label="Actions" /></tr>
+          </thead>
+          <tbody>
+            {current.map((c) => (
+              <tr key={c.key}>
+                <td><code>{c.key}</code></td>
+                <td>{c.value}</td>
+                <td>
+                  <button type="button" className={`cap-toggle chip ${c.isSimulated ? 'sim' : 'real'}`} disabled={saving}
+                    title="Click to switch between Simulated and Real" onClick={() => void toggle(c)}>
+                    {c.isSimulated ? 'Simulated' : 'Real'}
+                  </button>
+                </td>
+                <td className="actions">
+                  <button type="button" className="cap-remove" disabled={saving} aria-label={`Remove ${c.key}`}
+                    title={`Remove ${c.key}`} onClick={() => void remove(c)}>
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <form className="cap-add" onSubmit={(e) => { e.preventDefault(); void addCapability(key, value, simulated, true); }}>
+        <input type="text" className="cap-key" value={key} placeholder="capability.key" aria-label="Capability key"
+          disabled={saving} onChange={(e) => setKey(e.target.value)} />
+        <input type="text" className="cap-value" value={value} placeholder="true" aria-label="Capability value"
+          disabled={saving} onChange={(e) => setValue(e.target.value)} />
+        <label>
+          <input type="checkbox" checked={simulated} disabled={saving} onChange={(e) => setSimulated(e.target.checked)} />
+          Simulated
+        </label>
+        <button type="submit" disabled={saving || !key.trim()}>Add</button>
+      </form>
+
+      {missingQuick.length > 0 && (
+        <div className="cap-quick">
+          {missingQuick.map((q) => (
+            <button key={q} type="button" disabled={saving} onClick={() => void addCapability(q, 'true', simulated, false)}>
+              + {q}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {saving && <p className="cap-status" role="status">Saving…</p>}
+      {saveError && <p className="cap-error" role="alert">{saveError}</p>}
+      <p className="cap-status">
+        Changes apply immediately. A worker that re-registers restores the capabilities from its own profile.
+      </p>
+    </div>
+  );
 }
 
 interface DrawerProps {
@@ -111,28 +237,7 @@ export function NodeInspectorDrawer({ nodeId, cluster, onClose }: DrawerProps) {
             <TelemetryCharts samples={samples} />
 
             <h3>Capabilities</h3>
-            {node.capabilities.length === 0 ? (
-              <p className="muted">No capabilities reported.</p>
-            ) : (
-              <table className="cap-table">
-                <thead>
-                  <tr><th>Key</th><th>Value</th><th>Source</th></tr>
-                </thead>
-                <tbody>
-                  {node.capabilities.map((c) => (
-                    <tr key={c.key}>
-                      <td><code>{c.key}</code></td>
-                      <td>{c.value}</td>
-                      <td>
-                        <span className={`chip ${c.isSimulated ? 'sim' : 'real'}`}>
-                          {c.isSimulated ? 'Simulated' : 'Real'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+            <CapabilityEditor nodeId={nodeId} capabilities={node.capabilities} />
           </>
         )}
       </aside>
