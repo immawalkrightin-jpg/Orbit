@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchRoutingStats, updateRoutingPolicy } from '../../shared/api';
+import { emitTutorialAction } from '../../shared/tutorialBus';
 import type { OrbitCluster } from '../../shared/useOrbitCluster';
 import type { CircuitState, RoutingSnapshotDto, RoutingStrategyName } from '../../shared/types';
 import { RouteTesterPanel } from './RouteTesterPanel';
@@ -71,6 +72,7 @@ export function RoutingPage({ cluster }: { cluster: OrbitCluster }) {
     setNotice(null);
     try {
       const policy = await updateRoutingPolicy(selected.workloadId, strategy);
+      emitTutorialAction('routing-policy-changed');
       setSnapshots((prev) => {
         const current = prev[selected.workloadId];
         return current ? { ...prev, [selected.workloadId]: { ...current, strategy: policy.strategy } } : prev;
@@ -118,7 +120,7 @@ export function RoutingPage({ cluster }: { cluster: OrbitCluster }) {
         </label>
         <div className="field">
           <span>Routing strategy</span>
-          <div className="seg" role="group" aria-label="Routing strategy">
+          <div className="seg" role="group" aria-label="Routing strategy" data-tour="routing-strategy">
             {STRATEGIES.map((s) => (
               <button
                 key={s.key}

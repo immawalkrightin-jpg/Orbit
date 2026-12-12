@@ -3,6 +3,7 @@ import {
   createWorkload, deleteWorkload, deployWorkload, fetchDeployments, fetchWorkloadDecisions, fetchWorkloads,
   stopDeployment, utcMs,
 } from '../../shared/api';
+import { emitTutorialAction } from '../../shared/tutorialBus';
 import type { OrbitCluster } from '../../shared/useOrbitCluster';
 import type {
   CreateWorkloadRequest, DeploymentInstanceDto, PlacementDecisionDto, SchedulingStrategyName, WorkloadSummaryDto,
@@ -103,6 +104,8 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
         version: (prev?.version ?? 0) + 1,
       }));
       const instance = response.instance;
+      emitTutorialAction('workload-deployed');
+      emitTutorialAction('workload-trace-viewed');
       if (instance) setDeployments((prev) => upsertDeployment(prev, instance));
       await refreshWorkloads();
     } catch (e) {
@@ -123,6 +126,7 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
       setTrace((prev) => ({
         workloadId: workload.workloadId, workloadName: workload.name, decisions, version: (prev?.version ?? 0) + 1,
       }));
+      emitTutorialAction('workload-trace-viewed');
     } catch (e) {
       setBanner({ tone: 'bad', text: `${workload.name}: ${message(e)}` });
     } finally {
@@ -136,6 +140,7 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
     markBusy(workload.workloadId, true);
     try {
       await deleteWorkload(workload.workloadId);
+      if (workloads.length <= 1) emitTutorialAction('sandbox-cleaned');
       setBanner({ tone: 'good', text: `Workload '${workload.name}' deleted.` });
       setTrace((prev) => (prev?.workloadId === workload.workloadId ? null : prev));
       await load();
@@ -191,7 +196,7 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
           <p className="muted empty">No workloads yet. Create one with a preset above.</p>
         ) : (
           <div className="grid workload-grid">
-            {workloads.map((w) => {
+            {workloads.map((w, index) => {
               const isBusy = busy.has(w.workloadId);
               return (
                 <article key={w.workloadId} className="card workload-card">
@@ -224,13 +229,13 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
                       <option value="FirstFit">FirstFit</option>
                       <option value="Predictive">Predictive (ML)</option>
                     </select>
-                    <button type="button" className="btn primary" disabled={isBusy} onClick={() => void handleDeploy(w)}>
+                    <button type="button" className="btn primary" data-tour={index === 0 ? 'workload-deploy' : undefined} disabled={isBusy} onClick={() => void handleDeploy(w)}>
                       Deploy
                     </button>
-                    <button type="button" className="btn" disabled={isBusy} onClick={() => void handleTrace(w)}>
+                    <button type="button" className="btn" data-tour={index === 0 ? 'workload-trace' : undefined} disabled={isBusy} onClick={() => void handleTrace(w)}>
                       Trace
                     </button>
-                    <button type="button" className="btn danger" disabled={isBusy} onClick={() => void handleDelete(w)}>
+                    <button type="button" className="btn danger" data-tour={index === 0 ? 'workload-delete' : undefined} disabled={isBusy} onClick={() => void handleDelete(w)}>
                       Delete
                     </button>
                   </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { emitTutorialAction } from "../../shared/tutorialBus";
 import type {
   RoutingStrategyName,
   StartExperimentRequest,
@@ -96,6 +97,7 @@ export function ExperimentBuilderForm({ workloads, onStart }: Props) {
     setFault(p.fault !== undefined);
     if (p.fault !== undefined) setFaultAt(String(p.fault));
     setServerError(null);
+    emitTutorialAction("loadout-preset-selected");
   }
 
   async function submit(e: React.FormEvent) {
@@ -120,6 +122,7 @@ export function ExperimentBuilderForm({ workloads, onStart }: Props) {
     setBusy(true);
     try {
       await onStart(req);
+      emitTutorialAction("loadout-started");
       setTouched(false);
     } catch (err) {
       setServerError(err instanceof Error ? err.message : String(err));
@@ -140,7 +143,7 @@ export function ExperimentBuilderForm({ workloads, onStart }: Props) {
     <form className="panel" onSubmit={submit} noValidate>
       <h3 className="lo-section-title">New experiment</h3>
 
-      <div className="lo-presets">
+      <div className="lo-presets" data-tour="loadout-preset">
         {PRESETS.map((p) => (
           <button
             type="button"
@@ -209,7 +212,7 @@ export function ExperimentBuilderForm({ workloads, onStart }: Props) {
       {serverError && <div className="banner error" style={{ marginTop: 12 }}>{serverError}</div>}
 
       <div className="lo-actions">
-        <button type="submit" className="btn primary" disabled={busy || workloads.length === 0}>
+        <button type="submit" className="btn primary" data-tour="loadout-start" disabled={busy || workloads.length === 0}>
           {busy ? "Starting…" : "Start experiment"}
         </button>
         {touched && hasErrors && <span className="muted">Fix the highlighted fields.</span>}

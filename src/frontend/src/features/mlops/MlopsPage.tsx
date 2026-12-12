@@ -8,6 +8,7 @@ import {
   runEscalationSimulation,
 } from '../../shared/api';
 import { useOrbitAudio } from '../../shared/orbitAudioContext';
+import { emitTutorialAction } from '../../shared/tutorialBus';
 import type { OrbitCluster } from '../../shared/useOrbitCluster';
 import type {
   AdvisorChatResponse, AdvisorOptimizationItemDto, ComputationalProfileDto, EscalationReportDto,
@@ -245,6 +246,7 @@ function AdvisorTurn({ turnId, reply, profile, whatIfs, onSimulate }: AdvisorTur
                     <button
                       type="button"
                       className="btn"
+                      data-tour="mlops-whatif"
                       disabled={state?.loading}
                       onClick={() => profile && onSimulate(key, profile, item)}
                     >
@@ -394,6 +396,7 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
     try {
       const reply = await askMlopsAdvisor({ question: text, profile });
       setTurns((prev) => [...prev, { id: ++turnSeq.current, role: 'advisor', reply, profile }]);
+      emitTutorialAction('mlops-advisor-replied');
     } catch (e) {
       setTurns((prev) => [...prev, { id: ++turnSeq.current, role: 'error', text: message(e) }]);
     } finally {
@@ -427,6 +430,7 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
         runEscalationSimulation({ profile, rpsTiers: WHATIF_TIERS, optimizationSimulation: kind }),
       ]);
       setWhatIfs((prev) => ({ ...prev, [key]: { loading: false, result: { title: item.title, baseline, optimized } } }));
+      emitTutorialAction('mlops-whatif-simulated');
     } catch (e) {
       setWhatIfs((prev) => ({ ...prev, [key]: { loading: false, error: message(e) } }));
     }
@@ -593,11 +597,12 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
         {profileError && <p className="error" role="alert">{profileError}</p>}
 
         <div className="ml-prompts" role="group" aria-label="Quick prompts">
-          {QUICK_PROMPTS.map((prompt) => (
+          {QUICK_PROMPTS.map((prompt, index) => (
             <button
               key={prompt.text}
               type="button"
               className="ml-prompt-chip"
+              data-tour={index === 0 ? 'mlops-prompt-3d' : undefined}
               disabled={busy}
               onClick={() => void askQuick(prompt)}
             >

@@ -1,10 +1,11 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { InfrastructurePage } from '../features/infrastructure/InfrastructurePage';
 import { LoadoutPage } from '../features/loadout/LoadoutPage';
 import { MlopsPage } from '../features/mlops/MlopsPage';
 import { RoutingPage } from '../features/routing/RoutingPage';
 import { WorkloadsPage } from '../features/workloads/WorkloadsPage';
 import { GuidedTour, hasSeenTour, markTourSeen } from '../shared/GuidedTour';
+import { IntroLoginGate, clearStoredOperator, getStoredOperator } from '../shared/IntroLoginGate';
 import { OrbitAudioProvider, useOrbitAudio, type GlobalAudioMode } from '../shared/orbitAudioContext';
 import { useOrbitCluster } from '../shared/useOrbitCluster';
 
@@ -28,18 +29,46 @@ const MODE_LABEL: Record<GlobalAudioMode, string> = {
 export default function App() {
   // Lifted here so switching tabs never drops the SignalR connection.
   const cluster = useOrbitCluster();
+  const [operator, setOperator] = useState<string | null>(() => getStoredOperator());
+  const [forceTutorialNonce, setForceTutorialNonce] = useState(0);
   return (
-    <OrbitAudioProvider cluster={cluster}>
-      <AppShell cluster={cluster} />
+    <OrbitAudioProvider cluster={cluster} autoArmEnabled={operator !== null}>
+      {operator === null ? (
+        <IntroLoginGate
+          onAuthenticated={(op, startTutorial) => {
+            setOperator(op);
+            if (startTutorial) setForceTutorialNonce((n) => n + 1);
+          }}
+        />
+      ) : (
+        <AppShell
+          cluster={cluster}
+          operator={operator}
+          forceTutorialNonce={forceTutorialNonce}
+          onSignOut={() => {
+            clearStoredOperator();
+            setOperator(null);
+          }}
+        />
+      )}
     </OrbitAudioProvider>
   );
 }
 
-function AppShell({ cluster }: { cluster: ReturnType<typeof useOrbitCluster> }) {
+function AppShell({ cluster, operator, forceTutorialNonce, onSignOut }: {
+  cluster: ReturnType<typeof useOrbitCluster>;
+  operator: string;
+  forceTutorialNonce: number;
+  onSignOut: () => void;
+}) {
   const audio = useOrbitAudio();
   const { health, capabilities, connectionState, nodes } = cluster;
   const [activeTab, setActiveTab] = useState('infrastructure');
   const [tourOpen, setTourOpen] = useState(() => !hasSeenTour());
+  // Login can force the tutorial open even if it was seen before.
+  useEffect(() => {
+    if (forceTutorialNonce > 0) setTourOpen(true);
+  }, [forceTutorialNonce]);
   const online = nodes.filter((n) => n.status === 'Online').length;
   const healthTone = health?.status === 'Healthy' ? 'good' : 'bad';
   const liveTone = connectionState === 'Connected' ? 'good' : connectionState === 'Disconnected' ? 'bad' : 'warn';
@@ -73,6 +102,12 @@ function AppShell({ cluster }: { cluster: ReturnType<typeof useOrbitCluster> }) 
             </button>
           ))}
         </nav>
+        <div className="sidebar-operator">
+          <span className="sidebar-operator-name" title={operator}>{operator}</span>
+          <button type="button" className="sidebar-signout" title="Sign out and replay intro" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
         <span className="version">{`ORBIT ${capabilities?.stage ?? 'v1.0-polish'}`}</span>
       </aside>
       <div className="main">

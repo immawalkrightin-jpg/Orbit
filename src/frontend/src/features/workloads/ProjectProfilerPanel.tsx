@@ -5,6 +5,7 @@ import { LineChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { analyzeProject, fetchProfilerPresets, runEscalationSimulation } from '../../shared/api';
+import { emitTutorialAction } from '../../shared/tutorialBus';
 import type {
   AnalyzeProjectRequest, ComputationalProfileDto, CreateWorkloadRequest, EscalationReportDto,
   OptimizationSimulationKind, ProfilerPresetSummaryDto, ProfilerSourceType,
@@ -175,6 +176,7 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
       const result = await analyzeProject(request);
       if (id !== analyzeSeq.current) return;
       setProfile(result);
+      emitTutorialAction('profiler-candidate-analyzed');
       setSimulation('none');
       setOptimized(null);
       setBaseline(null);
@@ -201,7 +203,10 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
     setSimulating(true);
     try {
       const report = await runEscalationSimulation({ profile, optimizationSimulation: kind });
-      if (id === simulateSeq.current) setOptimized(report);
+      if (id === simulateSeq.current) {
+        setOptimized(report);
+        emitTutorialAction('profiler-whatif-3d');
+      }
     } catch (e) {
       if (id === simulateSeq.current) setError(message(e));
     } finally {
@@ -215,6 +220,7 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
     setRegisterResult(null);
     try {
       await onRegisterWorkload(profile.suggestedWorkload);
+      emitTutorialAction('profiler-registered');
       setRegisterResult({ ok: true, text: `Registered '${profile.suggestedWorkload.name}'. Deploy it from the list below.` });
     } catch (e) {
       setRegisterResult({ ok: false, text: message(e) });
@@ -246,7 +252,17 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
 
       <div className="profiler-tabs" role="tablist" aria-label="Project source">
         {MODES.map((m) => (
-          <button key={m.id} type="button" role="tab" aria-selected={mode === m.id} onClick={() => setMode(m.id)}>
+          <button
+            key={m.id}
+            type="button"
+            role="tab"
+            aria-selected={mode === m.id}
+            data-tour={m.id === 'local' ? 'profiler-local-tab' : undefined}
+            onClick={() => {
+              setMode(m.id);
+              if (m.id === 'local') emitTutorialAction('profiler-local-tab');
+            }}
+          >
             {m.label}
           </button>
         ))}
@@ -311,6 +327,7 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
             <button
               type="button"
               className="btn"
+              data-tour="profiler-load-candidate"
               disabled={scanning}
               onClick={() => {
                 const candidate = 'samples/orbit-showcase-app';
@@ -338,7 +355,13 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
               </span>
             </div>
             <div className="profiler-register">
-              <button type="button" className="btn primary" disabled={registering} onClick={() => void register()}>
+              <button
+                type="button"
+                className="btn primary"
+                data-tour="profiler-register"
+                disabled={registering}
+                onClick={() => void register()}
+              >
                 {registering ? 'Registering…' : 'Register Workload in ORBIT'}
               </button>
               {registerResult && (
@@ -407,6 +430,7 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
             <div className="profiler-sim-row" role="radiogroup" aria-label="Optimization what-if">
               {SIMULATIONS.map((s) => (
                 <button key={s.kind} type="button" role="radio" aria-checked={simulation === s.kind}
+                  data-tour={s.kind === 'compress-3d' ? 'profiler-whatif-3d' : undefined}
                   disabled={simulating || scanning} onClick={() => void chooseSimulation(s.kind)}>
                   {s.label}
                 </button>

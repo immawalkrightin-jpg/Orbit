@@ -24,6 +24,7 @@ import type {
 } from '../../shared/types';
 import { useNow } from '../../shared/useOrbitCluster';
 import { useOrbitAudio } from '../../shared/orbitAudioContext';
+import { emitTutorialAction } from '../../shared/tutorialBus';
 import type { OrbitCluster } from '../../shared/useOrbitCluster';
 import { computeTargetRadius } from './arenaGrid';
 import { OrbitCableSystem } from './cableSystem';
@@ -612,11 +613,25 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     if (prevFlowRef.current === dataFlowActive) return;
     prevFlowRef.current = dataFlowActive;
     audioRef.current.playFlowToggle(dataFlowActive);
+    if (dataFlowActive) emitTutorialAction('twin-data-flow-on');
   }, [dataFlowActive]);
 
   useEffect(() => {
     peerLinksRef.current = peerLinks;
   }, [peerLinks]);
+
+  // The tutorial's Clean Teardown resets the whole 3D arena through this window event.
+  useEffect(() => {
+    const onClear = () => {
+      setPreviewSeeds([]);
+      peerLinksRef.current = [];
+      setPeerLinks([]);
+      setDataFlowActive(false);
+      emitTutorialAction('twin-previews-cleared');
+    };
+    window.addEventListener('orbit:tutorial-clear-previews', onClear);
+    return () => window.removeEventListener('orbit:tutorial-clear-previews', onClear);
+  }, []);
 
   // ---- Server <-> Server link mode ---------------------------------------------------------
 
@@ -642,6 +657,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     linkSourceRef.current = null;
     setLinkSourceId(null);
     audioRef.current.playCableSelect();
+    if (!existing) emitTutorialAction('twin-peer-linked');
   }, []);
 
   const toggleLinkMode = useCallback(() => {
@@ -1067,6 +1083,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
       ramGb: config.ramGb,
       capabilities: [...config.capabilities],
     }]);
+    emitTutorialAction('twin-preview-added');
     return `Added Preview Node ${seq} (${ARCHETYPE_LABEL[config.archetype]} \u00b7 ${config.cores}c / ${config.ramGb} GB) as ${id}.`;
   }, [previewSeeds.length]);
 
@@ -1079,6 +1096,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     const last = previewSeeds[previewSeeds.length - 1];
     if (!last) return 'No preview nodes to remove.';
     setPreviewSeeds((previous) => previous.filter((seed) => seed.id !== last.id));
+    if (previewSeeds.length <= 1) emitTutorialAction('twin-previews-cleared');
     return `Removed Preview Node ${last.seq} (${last.id}).`;
   }, [previewSeeds]);
 
@@ -1086,6 +1104,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     const count = previewSeeds.length;
     if (count === 0) return 'No preview nodes to clear.';
     setPreviewSeeds([]);
+    emitTutorialAction('twin-previews-cleared');
     return `Cleared ${count} preview node${count === 1 ? '' : 's'}.`;
   }, [previewSeeds.length]);
 
@@ -1111,6 +1130,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     peerLinksRef.current = [...peerLinksRef.current, link];
     setPeerLinks(peerLinksRef.current);
     audioRef.current.playCableSelect();
+    emitTutorialAction('twin-peer-linked');
     return `Linked ${from.displayName} \u2194 ${to.displayName} (East-West peer cable).`;
   }, []);
 
@@ -1261,6 +1281,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           <button
             type="button"
             className="twin-btn primary"
+            data-tour="twin-add-preview"
             onClick={() => setPreviewPopoverOpen((open) => !open)}
             disabled={previewNodes.length >= MAX_PREVIEWS}
             aria-expanded={previewPopoverOpen}
@@ -1270,6 +1291,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           <button
             type="button"
             className="twin-btn"
+            data-tour="twin-remove-preview"
             onClick={() => removePreview()}
             disabled={previewNodes.length === 0}
           >
@@ -1281,6 +1303,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           <button
             type="button"
             className={`twin-btn twin-link-btn${linkMode ? ' active' : ''}`}
+            data-tour="twin-link-servers"
             onClick={toggleLinkMode}
             aria-pressed={linkMode}
           >
@@ -1308,6 +1331,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           <button
             type="button"
             className={`twin-btn twin-flow-btn${dataFlowActive ? ' active' : ''}`}
+            data-tour="twin-data-flow"
             onClick={() => setDataFlowActive((active) => !active)}
             aria-pressed={dataFlowActive}
           >
@@ -1346,6 +1370,7 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
           <button
             type="button"
             className={`twin-btn${terminalOpen ? ' active' : ''}`}
+            data-tour="twin-terminal-btn"
             onClick={toggleTerminal}
             aria-pressed={terminalOpen}
           >

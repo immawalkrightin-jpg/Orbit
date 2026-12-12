@@ -128,7 +128,7 @@ Every stage ships with an automated PowerShell 5.1 verification script and a tag
    powershell -ExecutionPolicy Bypass -File scripts/demo-seed.ps1
    ```
    Profiles `samples/orbit-showcase-app`, deploys `orbit-showcase-api` (2 replicas) + `showcase-gpu-render` (Predictive GPU), runs a live `RoundRobin` vs `InfrastructureAware` A/B benchmark, and retrains MLflow on real SQLite LOADOUT samples.
-3. **Walk through the 6 tabs at `http://localhost:5173`** (or click `? Tutorial` in the topbar):
+3. **Sign in & walk through the 6 tabs at `http://localhost:5173`** (watch the geometric ORBIT intro reveal the Operator Login screen; clicking **Enter ORBIT** automatically starts the Undertale `Shallows` audio — mute anytime in the topbar — and can launch the 7-mission **Auto-Checking Spotlight Tutorial** from empty slate to full teardown):
    - **Infrastructure:** Show 3 distinct virtual CPU/RAM curves, open a node drawer, toggle/add a capability live.
    - **Workloads:** Open **Local Folder → Load Tutorial Candidate** (`samples/orbit-showcase-app`), inspect `showroom_hero.glb` ranked #1 Optimization Factor, toggle **Compress 3D** on the Escalation Curve, and inspect a `Predictive (ML)` Decision Trace.
    - **Routing:** Switch `orbit-showcase-api` live between `RoundRobin` and `InfrastructureAware`, click **Send Burst (10×)**, and inspect `X-Orbit-*` headers.

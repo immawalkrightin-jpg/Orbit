@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { deployWorkload, stopDeployment, updateRoutingPolicy } from '../../shared/api';
+import { emitTutorialAction } from '../../shared/tutorialBus';
 import type {
   PlacementDecisionDto,
   RoutingStrategyName,
@@ -516,6 +517,7 @@ export default function OrbitTerminal(props: OrbitTerminalProps) {
   const execute = useCallback(async (raw: string) => {
     const trimmed = raw.trim();
     if (!trimmed) return;
+    emitTutorialAction('twin-terminal-command');
     print(`orbit> ${trimmed}`, 'cmd');
 
     const history = historyRef.current;

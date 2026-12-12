@@ -20,6 +20,8 @@ export interface OrbitAudioController {
   override: GlobalAudioMode | 'auto';
   effectiveMode: GlobalAudioMode;
   toggleEnabled: () => Promise<void>;
+  /** Call synchronously from a real user gesture (e.g. login submit): unmutes and starts audio. */
+  armOnEntry: () => Promise<void>;
   setVolume: (v: number) => void;
   setOverride: (mode: GlobalAudioMode | 'auto') => string;
   setSimulationActive: (active: boolean) => void;
@@ -48,7 +50,12 @@ const AUTO_ARM_EVENTS = ['pointerdown', 'keydown', 'click'] as const;
 
 const OrbitAudioContext = createContext<OrbitAudioController | null>(null);
 
-export function OrbitAudioProvider({ cluster, children }: { cluster: OrbitCluster; children: ReactNode }) {
+export function OrbitAudioProvider({ cluster, autoArmEnabled = true, children }: {
+  cluster: OrbitCluster;
+  /** When false (intro/login screen), stray clicks and keys do not arm audio. */
+  autoArmEnabled?: boolean;
+  children: ReactNode;
+}) {
   const engineRef = useRef<OrbitAudioEngine | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [userMuted, setUserMuted] = useState(false);
@@ -62,6 +69,8 @@ export function OrbitAudioProvider({ cluster, children }: { cluster: OrbitCluste
   const enabledRef = useRef(false);
   const mutedRef = useRef(false);
   const armingRef = useRef(false);
+  const autoArmRef = useRef(autoArmEnabled);
+  autoArmRef.current = autoArmEnabled;
   enabledRef.current = enabled;
   mutedRef.current = userMuted;
 
@@ -106,6 +115,7 @@ export function OrbitAudioProvider({ cluster, children }: { cluster: OrbitCluste
     const detach = () => AUTO_ARM_EVENTS.forEach((type) => window.removeEventListener(type, onGesture, true));
     function onGesture(event: Event) {
       if (enabledRef.current) { detach(); return; }
+      if (!autoArmRef.current) return;
       if (mutedRef.current) return;
       // The sound controls own their own clicks; arming first would make "Sound: On" read as a mute click.
       if (event.target instanceof Element && event.target.closest('[data-audio-control]')) return;
@@ -142,6 +152,14 @@ export function OrbitAudioProvider({ cluster, children }: { cluster: OrbitCluste
     setEnabled(await engine.setEnabled(true));
   }, []);
 
+  const armOnEntry = useCallback(async () => {
+    mutedRef.current = false;
+    setUserMuted(false);
+    // setEnabled is invoked synchronously here so it stays inside the caller's user gesture.
+    const ok = await engineRef.current?.setEnabled(true);
+    setEnabled(Boolean(ok));
+  }, []);
+
   const setVolume = useCallback((v: number) => {
     setVolumeState(Math.min(1, Math.max(0, v)));
   }, []);
@@ -158,6 +176,7 @@ export function OrbitAudioProvider({ cluster, children }: { cluster: OrbitCluste
     override,
     effectiveMode,
     toggleEnabled,
+    armOnEntry,
     setVolume,
     setOverride,
     setSimulationActive: setSimActive,
@@ -169,7 +188,7 @@ export function OrbitAudioProvider({ cluster, children }: { cluster: OrbitCluste
     playArenaResize: (direction) => engineRef.current?.playArenaResize(direction),
     playFlowToggle: (active) => engineRef.current?.playFlowToggle(active),
     playFaultAlert: () => engineRef.current?.playFaultAlert(),
-  }), [enabled, userMuted, volume, override, effectiveMode, toggleEnabled, setVolume, setOverride]);
+  }), [enabled, userMuted, volume, override, effectiveMode, toggleEnabled, armOnEntry, setVolume, setOverride]);
 
   return <OrbitAudioContext.Provider value={controller}>{children}</OrbitAudioContext.Provider>;
 }

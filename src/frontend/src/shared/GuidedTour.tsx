@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { deleteExperiment, deleteWorkload, fetchExperiments, fetchWorkloads } from './api';
+import { useOrbitAudio } from './orbitAudioContext';
+import { subscribeTutorialAction, type TutorialActionId } from './tutorialBus';
 
 export const TOUR_STORAGE_KEY = 'orbit.tour.seen.v1';
 
@@ -26,7 +29,10 @@ export interface GuidedTourProps {
 }
 
 interface MissionControl {
-  id: string;
+  /** The tutorial bus action that auto-checks this row. */
+  id: TutorialActionId;
+  /** `data-tour` attribute of the element to spotlight, or null when there is nothing to point at. */
+  target: string | null;
   button: string;
   detail: string;
 }
@@ -37,161 +43,187 @@ interface Mission {
   title: string;
   goal: string;
   controls: MissionControl[];
+  helper?: 'reset' | 'teardown';
   candidatePath?: string;
   terminalHint?: { commands: string[]; note: string };
 }
 
 const ALL_STEPS: Mission[] = [
   {
-    tabKey: 'infrastructure',
-    tag: 'Infrastructure',
-    title: 'Mission 1: Inspect & Tune Virtual Servers',
-    goal: "Understand how ORBIT monitors isolated virtual workers over raw TCP (:7100) without cloning your laptop's Task Manager.",
-    controls: [
-      {
-        id: 'node-card',
-        button: 'Click any Node Card',
-        detail: 'Opens the live inspector drawer with real-time CPU, RAM, and TCP RTT charts.',
-      },
-      {
-        id: 'capabilities',
-        button: 'Real / SIM toggle & + Quick-Add',
-        detail: "Edit a server's capabilities live (saved to SQLite and broadcast over SignalR).",
-      },
-      {
-        id: 'audio',
-        button: 'Topbar Sound / Theme / Volume',
-        detail: 'Controls global Undertale-style adaptive music across every tab.',
-      },
-    ],
-  },
-  {
     tabKey: 'workloads',
     tag: 'Workloads',
-    title: 'Mission 2: Profile the Candidate Repo & Spot Weaknesses',
-    goal: 'Analyze the built-in Candidate Repository to find which internal assets and dependencies bottleneck scaling, then deploy it.',
+    title: 'Mission 1: Clean Start & Profile Candidate Repo',
+    goal: 'Start from a clean slate, scan the built-in Candidate Repository (samples/orbit-showcase-app), discover its #1 scaling bottleneck, and register it.',
+    helper: 'reset',
     candidatePath: 'samples/orbit-showcase-app',
     controls: [
       {
-        id: 'load-candidate',
-        button: 'Local Folder → Load Tutorial Candidate',
-        detail: 'Scans real files in samples/orbit-showcase-app (showroom_hero.glb, Three.js, ONNX, FastAPI) without stressing your PC.',
+        id: 'clean-slate-ready',
+        target: null,
+        button: 'Clean Workspace',
+        detail: 'Starts the pipeline with 0 leftover workloads or experiments (auto-checks if already clean, or click Reset Sandbox below).',
       },
       {
-        id: 'factors',
-        button: 'Optimization Factors',
-        detail: 'Shows ranked weaknesses inside the project with exact % impact and concrete pipeline fixes.',
+        id: 'profiler-local-tab',
+        target: 'profiler-local-tab',
+        button: 'Local Folder',
+        detail: 'Switches the Project Profiler to scan real files on disk safely without running heavy code locally.',
       },
       {
-        id: 'simulate',
-        button: 'Compress 3D / Quantize Model',
-        detail: 'Overlays Before-vs-After P95 latency curves on the Escalation Chart to prove how much a pipeline fix saves.',
+        // The bus emits 'profiler-candidate-analyzed' once the scan succeeds; the spotlight targets the load button.
+        id: 'profiler-candidate-analyzed',
+        target: 'profiler-load-candidate',
+        button: 'Load Tutorial Candidate',
+        detail: 'Scans samples/orbit-showcase-app (showroom_hero.glb, Three.js, ONNX, FastAPI) and ranks Optimization Factors.',
       },
       {
-        id: 'register-deploy',
-        button: 'Register Workload → Deploy → Trace',
-        detail: 'Registers the profiled spec, places it on the best node (try Predictive (ML) or ResourceAware), and reveals the full scoring breakdown.',
-      },
-    ],
-  },
-  {
-    tabKey: 'routing',
-    tag: 'Routing',
-    title: 'Mission 3: Switch Live L7 Routing & Test Failover',
-    goal: "Route real HTTP traffic through ORBIT's L7 reverse proxy and see how policies react under load.",
-    controls: [
-      {
-        id: 'strategy',
-        button: 'Workload & Strategy Selector',
-        detail: 'Switch live between RoundRobin, LeastConnections, and InfrastructureAware (EWMA) without redeploying.',
+        id: 'profiler-whatif-3d',
+        target: 'profiler-whatif-3d',
+        button: 'Compress 3D',
+        detail: 'Simulates Draco/KTX2 3D compression (-65% payload / -45% GPU) and overlays the green optimized P95 curve.',
       },
       {
-        id: 'send',
-        button: 'Send 1 Request / Send Burst (10×)',
-        detail: 'Fires real requests through /route and logs X-Orbit-Target-Node, Upstream-Ms, and Retries headers.',
-      },
-      {
-        id: 'instances',
-        button: 'Instances Table',
-        detail: 'Monitors active 3s /health probes and Closed / Open / HalfOpen circuit breakers.',
-      },
-    ],
-  },
-  {
-    tabKey: 'loadout',
-    tag: 'LOADOUT',
-    title: 'Mission 4: Benchmark A/B Runs & Export ML Data',
-    goal: 'Run controlled HTTP experiments to compare routing strategies quantitatively and feed Stage 6 ML training.',
-    controls: [
-      {
-        id: 'experiment',
-        button: 'Presets & Start Experiment',
-        detail: 'Launches paced traffic with ramp-up and optional mid-run fault injection while streaming 1 Hz progress.',
-      },
-      {
-        id: 'compare',
-        button: 'Checkbox Select (2+ runs)',
-        detail: 'Unlocks side-by-side latency/balance ECharts and a baseline delta comparison table.',
-      },
-      {
-        id: 'csv',
-        button: 'CSV',
-        detail: 'Exports labeled request samples with node telemetry and load features for ML retraining.',
+        id: 'profiler-registered',
+        target: 'profiler-register',
+        button: 'Register Workload in ORBIT',
+        detail: 'Persists the calculated CPU, RAM, and GPU capability spec into SQLite.',
       },
     ],
   },
   {
     tabKey: 'digitalTwin',
     tag: '3D Twin',
-    title: 'Mission 5: Expand the 3D Space, Link Servers & Use Terminal',
-    goal: 'Visualize live hardware load, expand the arena, wire East-West peer links, and drive the cluster interactively.',
+    title: 'Mission 2: Expand 3D Servers, Link Cables & Terminal',
+    goal: 'Add custom virtual hardware to watch the 3D arena expand, wire an East-West peer cable, stream traffic packets, and try Orbit Terminal.',
     controls: [
       {
-        id: 'preview-node',
-        button: '+ Preview Node / - Remove Preview',
-        detail: 'Configure custom virtual hardware (General, GPU, High-Mem) and watch the 3D arena expand or shrink.',
+        id: 'twin-preview-added',
+        target: 'twin-add-preview',
+        button: '+ Preview Node',
+        detail: 'Opens the server configurator to add a custom General, GPU, or High-Mem preview node and expand the arena.',
       },
       {
-        id: 'link',
+        id: 'twin-peer-linked',
+        target: 'twin-link-servers',
         button: 'Link Servers',
-        detail: 'Click any two servers to connect or disconnect an amber East-West peer cable.',
+        detail: 'Enters Link Mode — click any two servers in the 3D scene to connect an amber East-West peer cable.',
       },
       {
-        id: 'data-flow',
-        button: 'Data Flow: Active & What-If',
-        detail: 'Streams live traffic packets across cables (including peer links) or previews dry-run placement glow without deploying.',
+        id: 'twin-data-flow-on',
+        target: 'twin-data-flow',
+        button: 'Data Flow: Active',
+        detail: 'Streams glowing traffic packets across cables (and crossfades global audio into the Simulation theme).',
       },
       {
-        id: 'hover',
-        button: 'Hover Server / Cable & Click',
-        detail: 'Reveals silhouette highlight, connected cable counts, live RTT/RPS, and an inspector (click × to close).',
+        id: 'twin-terminal-command',
+        target: 'twin-terminal-btn',
+        button: 'Terminal (~)',
+        detail: 'Open Orbit Terminal and execute a command like nodes (type help to explore all commands).',
       },
     ],
     terminalHint: {
       commands: ['nodes', 'link worker-a worker-b'],
-      note: 'Press ` (or click Terminal) to open Orbit Terminal. Try those two commands, then type help anytime to see every available command.',
+      note: 'Press ` (or click Terminal) to open Orbit Terminal. Run one of those starter commands, then type help anytime to see every command.',
     },
+  },
+  {
+    tabKey: 'workloads',
+    tag: 'Workloads',
+    title: 'Mission 3: Deploy & Inspect Decision Trace',
+    goal: 'Schedule your candidate workload onto the best-fitting server and verify why the scheduler picked it.',
+    controls: [
+      {
+        id: 'workload-deployed',
+        target: 'workload-deploy',
+        button: 'Deploy',
+        detail: 'Evaluates HardConstraintFilter + scoring strategy (try ResourceAware or Predictive), acquires an atomic SQLite lease, and launches over TCP :7100.',
+      },
+      {
+        id: 'workload-trace-viewed',
+        target: 'workload-trace',
+        button: 'Trace',
+        detail: 'Shows per-node eligibility, rejection reasons, and exact score breakdown for the placement.',
+      },
+    ],
+  },
+  {
+    tabKey: 'routing',
+    tag: 'Routing',
+    title: 'Mission 4: Switch L7 Routing & Send Live Traffic',
+    goal: 'Hot-swap the reverse-proxy routing strategy and inspect real X-Orbit-* response headers.',
+    controls: [
+      {
+        id: 'routing-policy-changed',
+        target: 'routing-strategy',
+        button: 'Routing strategy',
+        detail: 'Switches live between RoundRobin, LeastConnections, and InfrastructureAware (EWMA) with zero redeploy.',
+      },
+      {
+        id: 'routing-burst-sent',
+        target: 'routing-burst',
+        button: 'Send Burst (10×)',
+        detail: 'Fires proxied HTTP traffic through /route and logs target node, upstream ms, retries, and circuit state.',
+      },
+    ],
+  },
+  {
+    tabKey: 'loadout',
+    tag: 'LOADOUT',
+    title: 'Mission 5: Benchmark with LOADOUT',
+    goal: 'Run a controlled HTTP load experiment to record labeled latency samples for Stage 6 ML.',
+    controls: [
+      {
+        id: 'loadout-preset-selected',
+        target: 'loadout-preset',
+        button: 'Pick a Preset',
+        detail: 'Fills target RPS, concurrency, duration, and ramp-up settings for a structured benchmark.',
+      },
+      {
+        id: 'loadout-started',
+        target: 'loadout-start',
+        button: 'Start experiment',
+        detail: 'Launches paced traffic, streams 1 Hz progress, and persists ML-ready samples to SQLite.',
+      },
+    ],
   },
   {
     tabKey: 'mlops',
     tag: 'MLOps',
-    title: 'Mission 6: Inspect MLflow Attribution & Ask the AI Advisor',
-    goal: 'See which project and infrastructure factors drive latency in MLflow, and get tailored optimization advice.',
+    title: 'Mission 6: MLOps Attribution & AI Advisor',
+    goal: 'Review MLflow model benchmarks & feature importances, ask the AI Advisor about your bottleneck, and simulate the fix inline.',
     controls: [
       {
-        id: 'models',
-        button: 'Model Comparison & Retrain',
-        detail: 'Compares BaselineMean, Ridge, RandomForest, and GradientBoosting (logged in MLflow); Retrain updates on your live LOADOUT runs.',
+        id: 'mlops-advisor-replied',
+        target: 'mlops-prompt-3d',
+        button: 'Ask AI Advisor',
+        detail: 'Notice the Undertale theme crossfade to AI Chat! Click the 3D quick prompt (or type a question) for Project + Infrastructure fixes.',
       },
       {
-        id: 'advisor',
-        button: 'Project Context & Quick Prompts',
-        detail: 'Attach a project profile and ask why scaling cliffs happen or how to cut P95 without buying more servers.',
+        id: 'mlops-whatif-simulated',
+        target: 'mlops-whatif',
+        button: 'Simulate What-If',
+        detail: 'Runs an inline Before-vs-After escalation check directly inside the Advisor recommendation card.',
+      },
+    ],
+  },
+  {
+    tabKey: 'workloads',
+    tag: 'Workloads',
+    title: 'Mission 7: Clean Teardown & Fresh Start',
+    goal: 'Tear down all tutorial preview servers, workloads, and experiments so ORBIT returns to a spotless empty workspace.',
+    helper: 'teardown',
+    controls: [
+      {
+        id: 'twin-previews-cleared',
+        target: null,
+        button: 'Clear 3D Previews & Links',
+        detail: 'Removes preview servers and peer cables so the 3D arena shrinks back to your real cluster.',
       },
       {
-        id: 'what-if',
-        button: 'Simulate What-If (in chat)',
-        detail: "Runs an inline Before-vs-After escalation check right inside the Advisor's recommendation card.",
+        id: 'sandbox-cleaned',
+        target: 'workload-delete',
+        button: 'Delete Tutorial Workloads',
+        detail: 'Stops running instances, releases leases, and deletes tutorial workloads & experiments (click Delete or use Clean Up Everything below).',
       },
     ],
   },
@@ -222,36 +254,145 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+const findTarget = (target: string) => document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+
+interface SpotRect { top: number; left: number; width: number; height: number }
+
+/** Non-blocking highlight ring around the live element of the next unchecked action. */
+function TutorialSpotlight({ target, label }: { target: string; label: string }) {
+  const [rect, setRect] = useState<SpotRect | null>(null);
+
+  useEffect(() => {
+    let scrolled = false;
+    const measure = () => {
+      const el = findTarget(target);
+      if (!el) {
+        setRect((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const box = el.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) {
+        setRect((prev) => (prev === null ? prev : null));
+        return;
+      }
+      if (!scrolled) {
+        scrolled = true;
+        if (box.top < 0 || box.bottom > window.innerHeight) {
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+      const next = { top: box.top, left: box.left, width: box.width, height: box.height };
+      setRect((prev) => (
+        prev && prev.top === next.top && prev.left === next.left
+          && prev.width === next.width && prev.height === next.height ? prev : next
+      ));
+    };
+
+    measure();
+    const timer = window.setInterval(measure, 220);
+    window.addEventListener('scroll', measure, true);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('scroll', measure, true);
+      window.removeEventListener('resize', measure);
+      setRect(null);
+    };
+  }, [target]);
+
+  if (!rect) return null;
+  return (
+    <div
+      className={`tour-spotlight${rect.top < 36 ? ' is-below' : ''}`}
+      style={{ top: rect.top - 5, left: rect.left - 5, width: rect.width + 10, height: rect.height + 10 }}
+      aria-hidden="true"
+    >
+      <span className="tour-spotlight-tag">{`NEXT: ${label}`}</span>
+    </div>
+  );
+}
+
 export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTourProps) {
   const steps = useMemo(() => {
     const filtered = ALL_STEPS.filter((s) => visibleTabs.includes(s.tabKey));
     return filtered.length > 0 ? filtered : ALL_STEPS;
   }, [visibleTabs]);
 
+  const audio = useOrbitAudio();
   const [stepIndex, setStepIndex] = useState(0);
   const [minimized, setMinimized] = useState(false);
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [completed, setCompleted] = useState<ReadonlySet<TutorialActionId>>(() => new Set());
   const [copied, setCopied] = useState<string | null>(null);
+  const [existingCount, setExistingCount] = useState<number | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanStatus, setCleanStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Keep latest values in refs so effects only react to the `open` transition.
   const stepsRef = useRef(steps);
   const selectRef = useRef(onSelectTab);
   const closeRef = useRef(onClose);
+  const audioRef = useRef(audio);
+  const stepIndexRef = useRef(stepIndex);
+  stepIndexRef.current = stepIndex;
+  const completedRef = useRef<ReadonlySet<TutorialActionId>>(completed);
   stepsRef.current = steps;
   selectRef.current = onSelectTab;
   closeRef.current = onClose;
+  audioRef.current = audio;
 
-  // On open (false -> true): reset to the first mission, expanded, and show its tab.
+  const markDone = useCallback((action: TutorialActionId) => {
+    const current = completedRef.current;
+    if (current.has(action)) return;
+    const next = new Set(current);
+    next.add(action);
+    completedRef.current = next;
+    setCompleted(next);
+    try {
+      audioRef.current.playServerHover(current.size % 5);
+    } catch {
+      // A failing chime must never break the tutorial.
+    }
+  }, []);
+
+  // On open (false -> true): reset to the first mission, clear progress, and check for an empty slate.
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    let cancelled = false;
     setStepIndex(0);
     setMinimized(false);
+    completedRef.current = new Set();
+    setCompleted(completedRef.current);
+    setExistingCount(null);
+    setCleanStatus(null);
     const first = stepsRef.current[0];
     if (first) selectRef.current(first.tabKey);
-  }, [open]);
+
+    void Promise.allSettled([fetchWorkloads(), fetchExperiments()]).then((results) => {
+      if (cancelled) return;
+      const [workloads, experiments] = results;
+      if (workloads.status === 'rejected' && experiments.status === 'rejected') return;
+      const count = (workloads.status === 'fulfilled' ? workloads.value.length : 0)
+        + (experiments.status === 'fulfilled' ? experiments.value.length : 0);
+      setExistingCount(count);
+      if (count === 0) markDone('clean-slate-ready');
+    });
+    return () => { cancelled = true; };
+  }, [open, markDone]);
+
+  // Real actions from the app auto-check rows.
+  useEffect(() => {
+    if (!open) return undefined;
+    return subscribeTutorialAction(markDone);
+  }, [open, markDone]);
 
   const finish = () => {
     markTourSeen();
+    closeRef.current();
+  };
+
+  const finishAndGoHome = () => {
+    markTourSeen();
+    selectRef.current('infrastructure');
     closeRef.current();
   };
 
@@ -275,25 +416,79 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  if (!open) return null;
+  const runFullCleanup = async (markTeardown: boolean) => {
+    if (cleaning) return;
+    setCleaning(true);
+    setCleanStatus(null);
+    let failures = 0;
+    try {
+      window.dispatchEvent(new Event('orbit:tutorial-clear-previews'));
+
+      const experiments = await fetchExperiments();
+      const expResults = await Promise.allSettled(experiments.map((e) => deleteExperiment(e.experimentId)));
+      failures += expResults.filter((r) => r.status === 'rejected').length;
+
+      const workloads = await fetchWorkloads();
+      const wlResults = await Promise.allSettled(workloads.map((w) => deleteWorkload(w.workloadId)));
+      failures += wlResults.filter((r) => r.status === 'rejected').length;
+
+      if (failures > 0) {
+        setCleanStatus({ ok: false, text: `${failures} item(s) could not be deleted — try again.` });
+      } else {
+        setExistingCount(0);
+        markDone('clean-slate-ready');
+        if (markTeardown) {
+          markDone('twin-previews-cleared');
+          markDone('sandbox-cleaned');
+        }
+        setCleanStatus({ ok: true, text: 'Workspace wiped clean — ready to start fresh!' });
+        // Bounce the tab so the page behind the card reloads its now-empty lists.
+        const tabKey = stepsRef.current[Math.min(stepIndexRef.current, stepsRef.current.length - 1)]?.tabKey;
+        if (tabKey) {
+          selectRef.current('infrastructure');
+          window.setTimeout(() => selectRef.current(tabKey), 80);
+        }
+      }
+    } catch (error) {
+      setCleanStatus({ ok: false, text: error instanceof Error ? error.message : 'Cleanup failed.' });
+    } finally {
+      setCleaning(false);
+    }
+  };
 
   const lastIndex = steps.length - 1;
   const safeIndex = Math.min(stepIndex, lastIndex);
   const step = steps[safeIndex];
+
+  const activeStep = step.controls.find((c) => !completed.has(c.id)) ?? null;
+  const activeTarget = !minimized && activeStep?.target ? activeStep.target : null;
+
+  if (!open) return null;
+
   const isLast = safeIndex === lastIndex;
+  const doneCount = step.controls.filter((c) => completed.has(c.id)).length;
+  const missionComplete = doneCount === step.controls.length;
 
   const goTo = (next: number) => {
     const clamped = Math.max(0, Math.min(lastIndex, next));
     setStepIndex(clamped);
+    setCleanStatus(null);
     onSelectTab(steps[clamped].tabKey);
   };
 
   const pad = (n: number) => String(n).padStart(2, '0');
-  const checkKey = (controlId: string) => `${step.tabKey}:${controlId}`;
-  const triedCount = step.controls.filter((c) => checked[checkKey(c.id)]).length;
 
   const copy = async (text: string) => {
     if (await copyText(text)) setCopied(text);
+  };
+
+  // Rows are indicators of real actions; clicking one only points at its target, never fake-checks it.
+  const focusTarget = (control: MissionControl) => {
+    if (!control.target) return;
+    const el = findTarget(control.target);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.focus({ preventScroll: true });
   };
 
   if (minimized) {
@@ -315,120 +510,157 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
   }
 
   return (
-    <div className="tour-card" role="dialog" aria-label="ORBIT mission tutorial">
-      <div className="tour-head">
-        <span className="tour-step-num">{`${pad(safeIndex + 1)} / ${pad(steps.length)}`}</span>
-        <span className="tour-tab-tag">{step.tag}</span>
-        <span className="tour-progress">{`${triedCount}/${step.controls.length} tried`}</span>
-        <div className="tour-head-actions">
-          <button
-            type="button"
-            className="tour-min-btn"
-            aria-label="Minimize tutorial"
-            onClick={() => setMinimized(true)}
-          >
-            Minimize
-          </button>
-          <button type="button" className="tour-close" aria-label="Close tutorial" onClick={finish}>
-            ×
-          </button>
-        </div>
-      </div>
-
-      <h3 className="tour-title">{step.title}</h3>
-      <p className="tour-goal">{step.goal}</p>
-
-      <ul className="tour-checklist" aria-label="Controls to try">
-        {step.controls.map((control) => {
-          const key = checkKey(control.id);
-          const isChecked = checked[key] === true;
-          return (
-            <li key={control.id}>
-              <label className={`tour-check-item${isChecked ? ' is-checked' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={isChecked}
-                  onChange={(e) => setChecked((prev) => ({ ...prev, [key]: e.target.checked }))}
-                />
-                <span className="tour-check-text">
-                  <code className="tour-btn-name">{control.button}</code>
-                  <span className="tour-check-detail">{control.detail}</span>
-                </span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-
-      {step.candidatePath && (
-        <div className="tour-callout">
-          <span className="tour-callout-label">Candidate repo</span>
-          <div className="tour-cmd-row">
-            <code>{step.candidatePath}</code>
+    <>
+      {activeTarget && activeStep && <TutorialSpotlight target={activeTarget} label={activeStep.button} />}
+      <div className="tour-card" role="dialog" aria-label="ORBIT mission tutorial">
+        <div className="tour-head">
+          <span className="tour-step-num">{`${pad(safeIndex + 1)} / ${pad(steps.length)}`}</span>
+          <span className="tour-tab-tag">{step.tag}</span>
+          {missionComplete
+            ? <span className="tour-done-pill">MISSION COMPLETE</span>
+            : <span className="tour-progress">{`${doneCount}/${step.controls.length} done`}</span>}
+          <div className="tour-head-actions">
             <button
               type="button"
               className="tour-min-btn"
-              onClick={() => void copy(step.candidatePath as string)}
+              aria-label="Minimize tutorial"
+              onClick={() => setMinimized(true)}
             >
-              {copied === step.candidatePath ? 'Copied!' : 'Copy path'}
+              Minimize
+            </button>
+            <button type="button" className="tour-close" aria-label="Close tutorial" onClick={finish}>
+              ×
             </button>
           </div>
         </div>
-      )}
 
-      {step.terminalHint && (
-        <div className="tour-callout">
-          <span className="tour-callout-label">Terminal starter</span>
-          <div className="tour-cmd-row">
-            {step.terminalHint.commands.map((command) => (
+        <h3 className="tour-title">{step.title}</h3>
+        <p className="tour-goal">{step.goal}</p>
+
+        <ul className="tour-checklist" aria-label="Actions to complete">
+          {step.controls.map((control) => {
+            const isChecked = completed.has(control.id);
+            const isActive = activeStep?.id === control.id;
+            return (
+              <li key={control.id}>
+                <button
+                  type="button"
+                  className={`tour-check-item${isChecked ? ' is-checked' : ''}${isActive ? ' is-active-step' : ''}`}
+                  aria-label={`${control.button}${isChecked ? ' (completed)' : ''}`}
+                  title={control.target ? 'Click to locate this control' : undefined}
+                  onClick={() => focusTarget(control)}
+                >
+                  <span className="tour-check-box" aria-hidden="true">{isChecked ? '✓' : ''}</span>
+                  <span className="tour-check-text">
+                    <code className="tour-btn-name">{control.button}</code>
+                    <span className="tour-check-detail">{control.detail}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {step.candidatePath && (
+          <div className="tour-callout">
+            <span className="tour-callout-label">Candidate repo</span>
+            <div className="tour-cmd-row">
+              <code>{step.candidatePath}</code>
               <button
-                key={command}
                 type="button"
-                className="tour-cmd-chip"
-                title="Click to copy"
-                onClick={() => void copy(command)}
+                className="tour-min-btn"
+                onClick={() => void copy(step.candidatePath as string)}
               >
-                <code>{copied === command ? 'Copied!' : command}</code>
+                {copied === step.candidatePath ? 'Copied!' : 'Copy path'}
               </button>
-            ))}
+            </div>
           </div>
-          <p className="tour-callout-note">{step.terminalHint.note}</p>
+        )}
+
+        {step.terminalHint && (
+          <div className="tour-callout">
+            <span className="tour-callout-label">Terminal starter</span>
+            <div className="tour-cmd-row">
+              {step.terminalHint.commands.map((command) => (
+                <button
+                  key={command}
+                  type="button"
+                  className="tour-cmd-chip"
+                  title="Click to copy"
+                  onClick={() => void copy(command)}
+                >
+                  <code>{copied === command ? 'Copied!' : command}</code>
+                </button>
+              ))}
+            </div>
+            <p className="tour-callout-note">{step.terminalHint.note}</p>
+          </div>
+        )}
+
+        {step.helper === 'reset' && existingCount !== null && existingCount > 0 && (
+          <div className="tour-action-bar">
+            <button type="button" className="btn danger" disabled={cleaning} onClick={() => void runFullCleanup(false)}>
+              {cleaning ? 'Resetting…' : `Reset Sandbox to Empty (${existingCount} item(s))`}
+            </button>
+          </div>
+        )}
+
+        {step.helper === 'teardown' && (
+          <div className="tour-action-bar">
+            <button type="button" className="btn primary" disabled={cleaning} onClick={() => void runFullCleanup(true)}>
+              {cleaning ? 'Cleaning…' : 'Clean Up Everything & Start Fresh'}
+            </button>
+          </div>
+        )}
+
+        {cleanStatus && (
+          <p className={`tour-clean-status ${cleanStatus.ok ? 'good' : 'bad'}`} role="status">
+            {cleanStatus.text}
+          </p>
+        )}
+
+        <div className="tour-steps" role="group" aria-label="Tutorial progress">
+          {steps.map((s, i) => (
+            <button
+              key={s.title}
+              type="button"
+              className={`tour-seg${i === safeIndex ? ' is-current' : ''}${i < safeIndex ? ' is-done' : ''}`}
+              aria-label={s.title}
+              aria-current={i === safeIndex ? 'step' : undefined}
+              onClick={() => goTo(i)}
+            />
+          ))}
         </div>
-      )}
 
-      <div className="tour-steps" role="group" aria-label="Tutorial progress">
-        {steps.map((s, i) => (
-          <button
-            key={s.tabKey}
-            type="button"
-            className={`tour-seg${i === safeIndex ? ' is-current' : ''}${i < safeIndex ? ' is-done' : ''}`}
-            aria-label={`Mission ${i + 1}: ${s.title}`}
-            aria-current={i === safeIndex ? 'step' : undefined}
-            onClick={() => goTo(i)}
-          />
-        ))}
-      </div>
-
-      <div className="tour-foot">
-        <button type="button" className="tour-skip" onClick={finish}>
-          Skip
-        </button>
-        <div className="tour-nav">
-          <button type="button" className="btn" disabled={safeIndex === 0} onClick={() => goTo(safeIndex - 1)}>
-            Back
+        <div className="tour-foot">
+          <button type="button" className="tour-skip" onClick={finish}>
+            Skip
           </button>
-          {isLast ? (
-            <button type="button" className="btn primary" onClick={finish}>
-              Finish
+          <div className="tour-nav">
+            <button type="button" className="btn" disabled={safeIndex === 0} onClick={() => goTo(safeIndex - 1)}>
+              Back
             </button>
-          ) : (
-            <button type="button" className="btn primary" onClick={() => goTo(safeIndex + 1)}>
-              Next
-            </button>
-          )}
+            {isLast ? (
+              <button
+                type="button"
+                className={`btn primary${missionComplete ? ' is-ready' : ''}`}
+                onClick={finishAndGoHome}
+              >
+                Finish
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`btn primary${missionComplete ? ' is-ready' : ''}`}
+                onClick={() => goTo(safeIndex + 1)}
+              >
+                Next
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

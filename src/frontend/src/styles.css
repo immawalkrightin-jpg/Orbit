@@ -493,9 +493,23 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .tour-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .tour-check-item {
   display: flex; align-items: flex-start; gap: 8px; cursor: pointer;
-  padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg);
+  width: 100%; text-align: left; font: inherit; color: inherit;
+  padding: 6px 8px; border: 1px solid var(--border); border-left: 2px solid transparent;
+  border-radius: 4px; background: var(--bg);
 }
-.tour-check-item input { margin: 2px 0 0; flex: none; }
+.tour-check-item:hover { border-color: var(--border-strong); }
+.tour-check-item.is-active-step {
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+}
+.tour-check-box {
+  flex: none; width: 14px; height: 14px; margin-top: 2px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border-strong); border-radius: 2px; background: var(--bg);
+  font-size: 10px; font-weight: 700; line-height: 1; color: var(--bg);
+}
+.tour-check-item.is-checked .tour-check-box { background: var(--good); border-color: var(--good); }
+.tour-check-item.is-active-step .tour-check-box { border-color: var(--accent); }
 .tour-check-text { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
 .tour-btn-name {
   font-family: var(--mono); font-size: 11px; color: var(--text);
@@ -522,3 +536,47 @@ input[type='checkbox'] { accent-color: var(--accent); }
 }
 .tour-cmd-chip { cursor: pointer; }
 .tour-cmd-chip:hover { border-color: var(--text-dim); }
+
+/* Stage 7.5C: auto-checking end-to-end tutorial */
+.tour-done-pill {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--good); padding: 1px 6px; border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--good) 45%, var(--border));
+  background: color-mix(in srgb, var(--good) 8%, var(--surface-2));
+}
+.tour-action-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.tour-action-bar .btn { flex: 1 1 auto; }
+.tour-clean-status { font-family: var(--mono); font-size: 11px; line-height: 1.45; }
+.tour-nav .btn.primary.is-ready { box-shadow: 0 0 0 2px rgba(76, 154, 255, 0.35); }
+
+/* Non-blocking spotlight around the next unchecked action's live control */
+.tour-spotlight {
+  position: fixed;
+  z-index: 75;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(76, 154, 255, 0.35), 0 0 0 4px rgba(76, 154, 255, 0.14);
+  transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease;
+  animation: tour-spot-pulse 1.6s ease-in-out infinite;
+}
+.tour-spotlight-tag {
+  position: absolute;
+  left: 0;
+  top: -24px;
+  padding: 2px 7px;
+  background: var(--accent);
+  color: #090a0d;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-radius: 2px;
+}
+.tour-spotlight.is-below .tour-spotlight-tag { top: calc(100% + 6px); }
+@keyframes tour-spot-pulse {
+  0%, 100% { border-color: var(--accent); }
+  50% { border-color: var(--teal); }
+}

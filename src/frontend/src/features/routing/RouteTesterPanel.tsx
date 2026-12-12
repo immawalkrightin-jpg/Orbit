@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { sendRoutedTestRequest } from '../../shared/api';
+import { emitTutorialAction } from '../../shared/tutorialBus';
 import type { RouteProbeResult } from '../../shared/types';
 import { shortInstanceId } from './RoutingCharts';
 
@@ -30,6 +31,7 @@ export function RouteTesterPanel({ workloadName }: { workloadName: string | null
         );
         push(results);
       }
+      emitTutorialAction('routing-burst-sent');
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -46,7 +48,7 @@ export function RouteTesterPanel({ workloadName }: { workloadName: string | null
           <button type="button" className="btn primary" disabled={!workloadName || busy} onClick={() => void run(1)}>
             Send 1 Request
           </button>
-          <button type="button" className="btn" disabled={!workloadName || busy} onClick={() => void run(BURST_SIZE)}>
+          <button type="button" className="btn" data-tour="routing-burst" disabled={!workloadName || busy} onClick={() => void run(BURST_SIZE)}>
             Send Burst ({BURST_SIZE}×)
           </button>
           <button type="button" className="btn" disabled={log.length === 0} onClick={() => setLog([])}>Clear</button>
