@@ -15,10 +15,6 @@ public interface IResourceSampler
     ResourceSnapshot Sample();
 }
 
-/// <summary>
-/// Samples real host usage. Simulated totals replace the reported capacity, with RAM usage scaled to match.
-/// CPU % is the delta since the previous call, so the first call reports 0. Not thread-safe.
-/// </summary>
 public class SystemResourceSampler(int? simulatedCpuCores = null, long? simulatedRamMb = null) : IResourceSampler
 {
     private const long BytesPerMb = 1024 * 1024;
@@ -67,14 +63,12 @@ public class SystemResourceSampler(int? simulatedCpuCores = null, long? simulate
     {
         if (OperatingSystem.IsWindows())
         {
-            // Kernel time already includes idle time.
             if (!GetSystemTimes(out var idle, out var kernel, out var user)) return null;
             return (idle, kernel + user);
         }
 
         if (OperatingSystem.IsLinux())
         {
-            // cpu user nice system idle iowait irq softirq steal (guest time is already counted in user).
             var values = File.ReadLines("/proc/stat").First()
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Skip(1).Take(8)
@@ -107,7 +101,6 @@ public class SystemResourceSampler(int? simulatedCpuCores = null, long? simulate
         }
         catch (Exception)
         {
-            // Fall through to the runtime's view.
         }
 
         var info = GC.GetGCMemoryInfo();
@@ -122,7 +115,6 @@ public class SystemResourceSampler(int? simulatedCpuCores = null, long? simulate
             .ToDictionary(parts => parts[0].TrimEnd(':'), parts => long.Parse(parts[1], CultureInfo.InvariantCulture));
         var hostTotal = meminfo["MemTotal"] * 1024;
 
-        // A cgroup v2 limit applies only when memory.max is a number below the host total ("max" means unlimited).
         if (TryReadBytes("/sys/fs/cgroup/memory.max", out var limit) && limit < hostTotal &&
             TryReadBytes("/sys/fs/cgroup/memory.current", out var current))
         {
@@ -153,7 +145,6 @@ public class SystemResourceSampler(int? simulatedCpuCores = null, long? simulate
         public ulong AvailExtendedVirtual;
     }
 
-    // FILETIME is a 64-bit value, so it marshals directly to ulong.
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetSystemTimes(out ulong idleTime, out ulong kernelTime, out ulong userTime);

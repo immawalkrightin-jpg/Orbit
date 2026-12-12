@@ -55,8 +55,6 @@ const nearestTier = (report: EscalationReportDto): EscalationTier | null =>
     null,
   );
 
-// ---------------------------------------------------------------- chat model
-
 type ChatTurn =
   | { id: number; role: 'user'; text: string }
   | { id: number; role: 'advisor'; reply: AdvisorChatResponse; profile: ComputationalProfileDto | null }
@@ -69,8 +67,6 @@ interface WhatIfState {
 }
 
 interface Notice { tone: 'good' | 'bad' | 'warn'; text: string }
-
-// ---------------------------------------------------------------- feature importance chart
 
 function buildImportanceOption(items: MlFeatureImportanceDto[]): ChartOption {
   const sorted = [...items].sort((a, b) => b.importancePercent - a.importancePercent);
@@ -138,8 +134,6 @@ function FeatureImportanceChart({ items }: { items: MlFeatureImportanceDto[] }) 
   return <div ref={host} className="ml-chart" role="img" aria-label="Feature importance by latency attribution" />;
 }
 
-// ---------------------------------------------------------------- what-if box
-
 function WhatIfBox({ title, baseline, optimized }: NonNullable<WhatIfState['result']>) {
   const before = nearestTier(baseline);
   const after = nearestTier(optimized);
@@ -180,8 +174,6 @@ function WhatIfBox({ title, baseline, optimized }: NonNullable<WhatIfState['resu
     </div>
   );
 }
-
-// ---------------------------------------------------------------- advisor turn
 
 interface AdvisorTurnProps {
   turnId: number;
@@ -268,13 +260,9 @@ function AdvisorTurn({ turnId, reply, profile, whatIfs, onSimulate }: AdvisorTur
   );
 }
 
-// ---------------------------------------------------------------- page
-
 export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
   const { syncCount } = cluster;
 
-  // Global "AI Chat" Undertale theme while this page is open. The setter is read through a ref so a
-  // re-created context object can never flip the theme off and on again between renders.
   const { setAiChatActive } = useOrbitAudio();
   const setAiChatActiveRef = useRef(setAiChatActive);
   setAiChatActiveRef.current = setAiChatActive;
@@ -318,7 +306,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
     setLoaded(true);
   }, []);
 
-  // Reload on mount and whenever the cluster re-syncs (e.g. after a Control Plane restart).
   useEffect(() => {
     void load();
   }, [load, syncCount]);
@@ -346,7 +333,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
       try {
         setStatus(await fetchMlopsStatus());
       } catch {
-        // Keep the previous status; the next refresh will correct it.
       }
       setNotice({
         tone: 'good',
@@ -359,7 +345,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
     }
   };
 
-  /** Selects a Project Context preset and profiles it. Resolves to the profile, or null when none/failed. */
   const selectPreset = async (id: string): Promise<ComputationalProfileDto | null> => {
     const seq = ++profileSeq.current;
     setPresetId(id);
@@ -406,7 +391,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
 
   const askQuick = async (prompt: { text: string; needs3d?: boolean }) => {
     if (asking || profiling) return;
-    // The scaling-cliff question needs the 3D asset evidence, so profile the showcase preset first.
     if (prompt.needs3d && !presetId && presets.some((p) => p.id === PRESET_3D)) {
       const profile = await selectPreset(PRESET_3D);
       await send(prompt.text, profile);
@@ -436,7 +420,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
     }
   };
 
-  // ---- derived view state
   const online = status?.online === true;
   const championName = models?.championModel ?? status?.championModel ?? null;
   const modelRows = models?.models ?? [];
@@ -456,7 +439,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
         </div>
       )}
 
-      {/* ---------------- Section 1: status bar ---------------- */}
       <div className="ml-status-bar">
         <div className="ml-status-badges">
           {!loaded ? (
@@ -503,7 +485,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
         </p>
       )}
 
-      {/* ---------------- Section 2: models + attribution ---------------- */}
       <div className="ml-grid">
         <section className="panel">
           <div className="panel-head">
@@ -569,7 +550,6 @@ export function MlopsPage({ cluster }: { cluster: OrbitCluster }) {
         </section>
       </div>
 
-      {/* ---------------- Section 3: AI Optimization Advisor ---------------- */}
       <section className="ml-advisor" aria-label="AI Optimization Advisor">
         <div className="ml-advisor-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

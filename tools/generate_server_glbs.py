@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Generates ORBIT's placeholder glTF 2.0 (.glb) models using only the standard library.
-
-Conventions: right-handed, Y-up, 1 unit = 1 meter, pivot at bottom-centre (0, 0, 0),
-+Z faces the Control Hub.
-"""
 
 import argparse
 import json
@@ -24,7 +19,6 @@ COMPONENT_FLOAT = 5126
 COMPONENT_USHORT = 5123
 COMPONENT_UINT = 5125
 
-
 def rgb(hex_color, alpha=1.0):
     channels = []
     for shift in (16, 8, 0):
@@ -32,25 +26,20 @@ def rgb(hex_color, alpha=1.0):
         channels.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
     return channels + [alpha]
 
-
 def _sub(a, b):
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
 
 def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
-
 def _dot(a, b):
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
 
 def _normalize(v):
     length = math.sqrt(_dot(v, v))
     if length < 1e-12:
         return (0.0, 1.0, 0.0)
     return (v[0] / length, v[1] / length, v[2] / length)
-
 
 class Geo:
     def __init__(self):
@@ -106,7 +95,6 @@ class Geo:
                 self.idx[t + 1], self.idx[t + 2] = i2, i1
         return self
 
-
 BOX_FACES = (
     ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
     ((-1, 0, 0), (0, 0, 1), (0, 1, 0)),
@@ -115,7 +103,6 @@ BOX_FACES = (
     ((0, 0, 1), (1, 0, 0), (0, 1, 0)),
     ((0, 0, -1), (0, 1, 0), (1, 0, 0)),
 )
-
 
 def make_box(w, h, d, cx=0.0, cy=0.0, cz=0.0):
     half = (w / 2.0, h / 2.0, d / 2.0)
@@ -131,7 +118,6 @@ def make_box(w, h, d, cx=0.0, cy=0.0, cz=0.0):
             geo.nrm.append(normal)
         geo.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3])
     return geo
-
 
 def make_cylinder(radius_top, radius_bottom, height, segments, cx=0.0, cy=0.0, cz=0.0):
     geo = Geo()
@@ -170,7 +156,6 @@ def make_cylinder(radius_top, radius_bottom, height, segments, cx=0.0, cy=0.0, c
     cap(radius_bottom, cy - half, -1.0)
     return geo
 
-
 def make_torus(major_r, minor_r, tubular_seg, radial_seg, cx=0.0, cy=0.0, cz=0.0):
     geo = Geo()
     for i in range(tubular_seg + 1):
@@ -191,7 +176,6 @@ def make_torus(major_r, minor_r, tubular_seg, radial_seg, cx=0.0, cy=0.0, cz=0.0
             p11 = p10 + 1
             geo.idx.extend([p00, p01, p10, p10, p01, p11])
     return geo
-
 
 def make_torus_knot(radius, tube, tubular_seg, radial_seg, p, q, cx=0.0, cy=0.0, cz=0.0):
     def curve(u):
@@ -229,7 +213,6 @@ def make_torus_knot(radius, tube, tubular_seg, radial_seg, p, q, cx=0.0, cy=0.0,
             geo.idx.extend([a, b, d, b, c, d])
     return geo.orient_to_normals()
 
-
 def make_crystal(radius, stretch, cx=0.0, cy=0.0, cz=0.0):
     geo = Geo()
     for sx in (1, -1):
@@ -242,7 +225,6 @@ def make_crystal(radius, stretch, cx=0.0, cy=0.0, cz=0.0):
                     b, c = c, b
                 geo.add_flat_triangle(a, b, c)
     return geo
-
 
 class Builder:
     def __init__(self):
@@ -360,13 +342,11 @@ class Builder:
             struct.pack("<II", len(bin_bytes), CHUNK_BIN), bin_bytes,
         ])
 
-
 PALETTES = {
     "general": {"body": 0x34456A, "accent": 0x4A5F8C, "trim": 0x8AA4D6},
     "gpu": {"body": 0x45345F, "accent": 0x5F4783, "trim": 0xFFA631},
     "highmem": {"body": 0x2C4F58, "accent": 0x3F7480, "trim": 0x7FD8E6},
 }
-
 
 def add_anchors(b):
     b.node("CableSocket_Control", (0.0, 0.25, 0.62))
@@ -374,7 +354,6 @@ def add_anchors(b):
     b.node("WorkloadBay_0", (-0.38, 2.26, 0.0))
     b.node("WorkloadBay_1", (0.0, 2.26, 0.0))
     b.node("WorkloadBay_2", (0.38, 2.26, 0.0))
-
 
 def build_server(archetype):
     palette = PALETTES[archetype]
@@ -469,7 +448,6 @@ def build_server(archetype):
     add_anchors(b)
     return b.to_glb()
 
-
 def build_control_hub():
     b = Builder()
     base = b.material("HubBase", rgb(0x34456A), 0.2, 0.6)
@@ -487,7 +465,6 @@ def build_control_hub():
     b.node("CableOrigin", (0.0, 0.35, 0.0))
     return b.to_glb()
 
-
 def build_workload_pod():
     b = Builder()
     body_mat = b.material("PodBodyMat", rgb(0x2A8F7E), 0.2, 0.55)
@@ -499,7 +476,6 @@ def build_workload_pod():
     b.node("PodBody", geo=body, material=body_mat)
     b.node("PodBeacon", (0.0, 0.31, 0.0), geo=make_box(0.08, 0.08, 0.08), material=beacon_mat)
     return b.to_glb()
-
 
 def build_showroom_hero():
     b = Builder()
@@ -514,12 +490,10 @@ def build_showroom_hero():
            geo=make_torus(1.25, 0.025, 128, 24).rotate_x(math.radians(60)), material=ring_mat)
     return b.to_glb()
 
-
 def write_glb(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     print(f"{path}  ({len(data):,} bytes)")
-
 
 def main():
     parser = argparse.ArgumentParser(description="Generate ORBIT placeholder glTF 2.0 (.glb) models.")
@@ -539,7 +513,6 @@ def main():
         write_glb(args.models_dir / "workload-pod.glb", build_workload_pod())
 
     write_glb(args.showcase_out, build_showroom_hero())
-
 
 if __name__ == "__main__":
     main()

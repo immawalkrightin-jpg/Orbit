@@ -1,10 +1,5 @@
-/**
- * ORBIT adaptive music + retro RPG SFX, built on the browser-native Web Audio API.
- * Signal chain: musicBus + sfxBus -> lowpass 2400 Hz -> compressor -> master gain -> speakers.
- */
 import type { TwinAudioMode } from './twinTypes';
 
-/** A destination for voices: the dry path plus the echo send used by melody voices. */
 interface Bus {
   dry: GainNode;
   echo: GainNode;
@@ -17,7 +12,6 @@ interface ThemeState {
   nextTime: number;
 }
 
-/** [16th-note step inside the bar, MIDI note, length in steps] */
 type Phrase = ReadonlyArray<readonly [number, number, number]>;
 
 const MODES: readonly TwinAudioMode[] = ['shallows', 'simulation', 'ai-chat'];
@@ -29,7 +23,6 @@ const CROSSFADE_S = 1.8;
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-// The ORBIT leitmotif: 4 bars, D4..A5.
 const LEITMOTIF: readonly Phrase[] = [
   [[0, 69, 4], [4, 74, 2], [6, 76, 2], [8, 77, 4], [12, 76, 2], [14, 69, 2]],
   [[0, 74, 6], [6, 69, 2], [8, 65, 4], [12, 69, 4]],
@@ -37,7 +30,6 @@ const LEITMOTIF: readonly Phrase[] = [
   [[0, 76, 4], [4, 74, 2], [6, 73, 6], [12, 64, 4]],
 ];
 
-// Dm9 -> Bbmaj7 -> Fmaj7 -> A7
 const CHORDS: ReadonlyArray<readonly number[]> = [
   [65, 69, 72, 76],
   [62, 65, 69, 70],
@@ -58,8 +50,6 @@ const REPLIES: readonly Phrase[] = [
   [[8, 76, 2], [10, 73, 2], [14, 74, 4]],
 ];
 
-// One HEAD request per URL for the lifetime of the page. The Vite dev server answers unknown paths with the
-// SPA index.html (200 + text/html), so only a genuine audio/* content type counts as an existing track.
 const trackProbes = new Map<string, Promise<boolean>>();
 
 function probeTrack(url: string): Promise<boolean> {
@@ -85,12 +75,9 @@ export class OrbitAudioEngine {
   private disposed = false;
   private volume = 0.72;
   private theme: TwinAudioMode = 'shallows';
-  /** undefined = still probing, null = procedural, element = drop-in mp3. */
   private tracks: Partial<Record<TwinAudioMode, HTMLAudioElement | null>> = {};
   private tracksRequested = false;
   private lastPlayed = new Map<string, number>();
-
-  // ---- Public API --------------------------------------------------------------------------
 
   async setEnabled(enabled: boolean): Promise<boolean> {
     if (this.disposed) return false;
@@ -104,14 +91,12 @@ export class OrbitAudioEngine {
     }
 
     try {
-      // Created synchronously so it still counts as part of the click gesture.
       const ctx = this.ctx ?? this.buildGraph();
       await ctx.resume();
     } catch {
       this.enabled = false;
       return false;
     }
-    // A later click or dispose() may have superseded this call.
     if (this.disposed || !this.enabled || !this.ctx) return this.enabled;
 
     this.loadTracks();
@@ -141,7 +126,6 @@ export class OrbitAudioEngine {
     const { ctx, themes } = this;
     if (!ctx || !themes) return;
     const running = this.timer !== undefined;
-    // Start from the top unless this theme is still fading out.
     if (ctx.currentTime >= themes[mode].fade.end) this.restart(mode);
     MODES.forEach((item) => {
       if (item === mode || this.level(item) > 0) {
@@ -171,14 +155,11 @@ export class OrbitAudioEngine {
     this.themes = null;
   }
 
-  // ---- SFX ---------------------------------------------------------------------------------
-
   playServerHover(index: number): void {
     const out = this.sfxReady('server-hover', 85);
     if (!out) return;
     const scale = [62, 65, 67, 69, 72];
     const base = scale[Math.abs(index) % scale.length];
-    // Shimmer is the fifth (pitch class), folded down when it would leave the warm D4-C5 register.
     const fifth = base + 7 <= 72 ? base + 7 : base - 5;
     this.pluck(hz(base), out.at, 0.13, 0.36, out.bus);
     this.playMusicBox(hz(fifth), out.at + 0.028, 0.13, 0.14, out.bus);
@@ -235,8 +216,6 @@ export class OrbitAudioEngine {
     return { bus: this.sfx, at: this.ctx.currentTime + 0.005 };
   }
 
-  // ---- Graph, fades, transport -------------------------------------------------------------
-
   private buildGraph(): AudioContext {
     const ctx = new AudioContext();
     this.ctx = ctx;
@@ -268,7 +247,6 @@ export class OrbitAudioEngine {
     const musicBus = gain(1, warm);
     const sfxBus = gain(1, warm);
 
-    // Echo: 0.28 s delay -> 1400 Hz lowpass -> feedback + wet return.
     const delay = ctx.createDelay(1);
     delay.delayTime.value = 0.28;
     const damp = lowpass(1400);
@@ -303,7 +281,6 @@ export class OrbitAudioEngine {
     param.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
   }
 
-  /** Current crossfade gain of a theme, computed from its fade so it can be interrupted cleanly. */
   private level(mode: TwinAudioMode): number {
     if (!this.ctx || !this.themes) return 0;
     const { from, to, start, end } = this.themes[mode].fade;
@@ -313,7 +290,6 @@ export class OrbitAudioEngine {
     return Math.sin(Math.asin(from) + (Math.asin(to) - Math.asin(from)) * progress);
   }
 
-  /** Equal-power fade: linear in angle, sine in gain. */
   private fadeTo(mode: TwinAudioMode, to: number, seconds: number): void {
     if (!this.ctx || !this.themes) return;
     const state = this.themes[mode];
@@ -381,7 +357,6 @@ export class OrbitAudioEngine {
       if (track) {
         if (live && track.paused) {
           track.play().catch((error: unknown) => {
-            // AbortError only means pause() won the race; anything else falls back to synth.
             if (error instanceof Error && error.name === 'AbortError') return;
             if (!this.disposed) this.tracks[mode] = null;
           });
@@ -396,7 +371,6 @@ export class OrbitAudioEngine {
       }
 
       const stepSeconds = 60 / BPM[mode] / 4;
-      // Skip, rather than burst, any notes missed while the timer was throttled.
       if (state.nextTime < now) state.nextTime = now + 0.02;
       while (state.nextTime < now + LOOKAHEAD_S) {
         this.scheduleStep(mode, state.step, state.nextTime, stepSeconds, state.bus);
@@ -405,8 +379,6 @@ export class OrbitAudioEngine {
       }
     });
   }
-
-  // ---- Themes ------------------------------------------------------------------------------
 
   private scheduleStep(mode: TwinAudioMode, step: number, time: number, s: number, bus: Bus): void {
     const bar = Math.floor(step / 16);
@@ -426,14 +398,13 @@ export class OrbitAudioEngine {
         if (at === beat) this.playWarmPulse(hz(note), time, s * length * 0.95, 0.22, bus);
       });
       if (beat % 2 === 0) {
-        // Octave bounce, using the fifth where an octave would climb above A3.
         const upper = root + 12 <= 57 ? root + 12 : root + 7;
         this.playTriBass(hz(beat % 4 === 0 ? root : upper), time, s * 1.7, 0.34, bus);
       }
       if (beat % 8 === 0) this.playSoftDrum('kick', time, 0.42, bus);
       if (beat % 4 === 2) this.playSoftDrum('hat', time, 0.08, bus);
     } else {
-      const t = beat % 4 === 2 ? time + s * 0.66 : time; // swung off-beats
+      const t = beat % 4 === 2 ? time + s * 0.66 : time;
       if (beat === 0) this.playRhodesChord(chord.map(hz), t, s * 9, 0.38, bus);
       if (beat === 10) this.playRhodesChord(chord.map(hz), t, s * 5, 0.24, bus);
       if (beat % 4 === 0) this.playTriBass(hz(WALK[bar][beat / 4]), t, s * 3.4, 0.30, bus);
@@ -443,9 +414,6 @@ export class OrbitAudioEngine {
     }
   }
 
-  // ---- Voices ------------------------------------------------------------------------------
-
-  /** Click-free envelope: linear attack, exponential decay to silence. */
   private envelope(start: number, attack: number, duration: number, vol: number, dests: AudioNode[]): GainNode {
     const env = this.ctx!.createGain();
     env.gain.setValueAtTime(0, start);
@@ -499,7 +467,6 @@ export class OrbitAudioEngine {
 
   private playTriBass(freq: number, startTime: number, duration: number, vol: number, bus: Bus): void {
     const env = this.envelope(startTime, 0.01, duration, vol, [bus.dry]);
-    // Hold the note, then release over the last stretch.
     env.gain.cancelScheduledValues(startTime + 0.01);
     env.gain.linearRampToValueAtTime(vol, startTime + 0.01);
     env.gain.setValueAtTime(vol, startTime + duration * 0.7);

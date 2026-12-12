@@ -7,7 +7,6 @@ using Orbit.Domain.Profiler;
 
 namespace Orbit.ControlPlane.Modules.Profiler;
 
-/// <summary>Turns a preset, a local folder or a GitHub repository into a <see cref="ProjectScanInput"/>.</summary>
 public sealed class ProjectSourceScanner
 {
     private const int MaxLocalFiles = 4000;
@@ -59,8 +58,6 @@ public sealed class ProjectSourceScanner
         };
     }
 
-    // ---------------------------------------------------------------- preset
-
     private static (ProjectScanInput?, string?, int) ScanPreset(string id, string? customName)
     {
         var preset = Presets.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
@@ -71,8 +68,6 @@ public sealed class ProjectSourceScanner
         if (!string.IsNullOrWhiteSpace(customName)) input = input with { ProjectName = customName.Trim() };
         return (input, null, 200);
     }
-
-    // ----------------------------------------------------------------- local
 
     private static (ProjectScanInput?, string?, int) ScanLocal(string target, string? customName, CancellationToken ct)
     {
@@ -148,8 +143,6 @@ public sealed class ProjectSourceScanner
     private static bool IsManifest(string fileName) =>
         ManifestNames.Contains(fileName, StringComparer.OrdinalIgnoreCase) ||
         fileName.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
-
-    // ---------------------------------------------------------------- github
 
     private async Task<(ProjectScanInput?, string?, int)> ScanGitHubAsync(string target, string? customName, CancellationToken ct)
     {
@@ -239,13 +232,12 @@ public sealed class ProjectSourceScanner
             try
             {
                 using var response = await _http.GetAsync(url, ct);
-                if (!response.IsSuccessStatusCode) continue; // Optional manifests may be missing.
+                if (!response.IsSuccessStatusCode) continue;
                 var text = await response.Content.ReadAsStringAsync(ct);
                 manifests[path] = text.Length > MaxManifestBytes ? text[..MaxManifestBytes] : text;
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
-                // Manifest fetch is best effort.
             }
         }
 
@@ -273,8 +265,6 @@ public sealed class ProjectSourceScanner
 
     private static string EscapePath(string path) =>
         string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
-
-    // --------------------------------------------------------------- presets
 
     private sealed record Preset(string Id, string Name, string Description, List<string> Highlights, Func<ProjectScanInput> Build);
 

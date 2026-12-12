@@ -1,9 +1,3 @@
-"""Stage 6A tests for the Orbit ML service.
-
-Run from `src/ml/`:
-    python -m unittest test_ml.py
-"""
-
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +7,6 @@ from fastapi.testclient import TestClient
 import app as app_module
 from dataset import generate_synthetic_dataset
 from train import split_indices, train_and_save
-
 
 class MlServiceTests(unittest.TestCase):
     def test_group_split_has_no_experiment_leakage(self):
@@ -61,21 +54,18 @@ class MlServiceTests(unittest.TestCase):
             app_module.store.manifest = {}
             try:
                 with TestClient(app_module.app) as client:
-                    # /health
                     r = client.get("/health")
                     self.assertEqual(r.status_code, 200)
                     body = r.json()
                     self.assertEqual(body["status"], "Healthy")
                     self.assertIs(body["model_loaded"], True)
 
-                    # /model-info
                     r = client.get("/model-info")
                     self.assertEqual(r.status_code, 200)
                     info = r.json()
                     self.assertEqual(len(info["models"]), 4)
                     self.assertTrue(info["feature_importances"])
 
-                    # /predict/latency
                     predict_body = {
                         "workload_name": "showroom-3d",
                         "target_rps": 50,
@@ -106,7 +96,6 @@ class MlServiceTests(unittest.TestCase):
                     latency = {p["node_id"]: p["predicted_latency_ms"] for p in preds}
                     self.assertGreater(latency["hot"], latency["idle"])
 
-                    # /advise
                     advise_body = {
                         "question": "How can I reduce latency for my 3D showcase?",
                         "nodes": [
@@ -155,7 +144,6 @@ class MlServiceTests(unittest.TestCase):
                 app_module.ARTIFACTS_DIR = original_dir
                 app_module.store.model = None
                 app_module.store.manifest = {}
-
 
 if __name__ == "__main__":
     unittest.main()

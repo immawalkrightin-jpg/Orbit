@@ -7,7 +7,6 @@ using Orbit.Infrastructure.Persistence;
 
 namespace Orbit.ControlPlane.Modules.Workloads;
 
-/// <summary>Fails deployments whose resource lease expired because the worker stopped renewing it.</summary>
 public class LeaseReaperService(
     IServiceScopeFactory scopeFactory,
     IRealtimeBroadcaster broadcaster,
@@ -35,7 +34,6 @@ public class LeaseReaperService(
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Normal shutdown.
         }
     }
 

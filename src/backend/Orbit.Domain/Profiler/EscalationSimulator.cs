@@ -5,10 +5,6 @@ using Orbit.Domain.Scheduling;
 
 namespace Orbit.Domain.Profiler;
 
-/// <summary>
-/// Analytical (closed-form) multi-stage escalation model. It never generates load: every tier is computed
-/// from the computational profile and the capacity of the eligible virtual cluster nodes.
-/// </summary>
 public static class EscalationSimulator
 {
     private const double GbToMb = 1024.0;
@@ -35,7 +31,6 @@ public static class EscalationSimulator
             .Order()
             .ToList();
 
-        // Working copy of the profile numbers that what-if mitigations may adjust.
         var baseLatencyMs = profile.BaseLatencyMs;
         var cpuCostMs = profile.CpuCostMsPerRequest;
         var payloadKb = profile.PayloadKbPerRequest;

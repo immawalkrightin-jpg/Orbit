@@ -29,7 +29,6 @@ export function EventTimeline({ events, nodeIds }: EventTimelineProps) {
   const [filter, setFilter] = useState('all');
   const selectId = useId();
 
-  // Include nodes that only appear in events, so older history stays filterable.
   const options = useMemo(
     () => [...new Set([...nodeIds, ...events.map((e) => e.nodeId)])].sort((a, b) => a.localeCompare(b)),
     [nodeIds, events],

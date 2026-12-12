@@ -45,7 +45,6 @@ public class ExperimentMetricsAndRepoTests
     [Fact]
     public void Metrics_PercentilesAndErrorRate_MatchExpectedValues()
     {
-        // 1..100 ms, shuffled order; 10 of 100 failed.
         var samples = Enumerable.Range(1, 100)
             .OrderBy(i => (i * 37) % 101)
             .Select(i => Sample(i, ok: i % 10 != 0))
@@ -62,7 +61,7 @@ public class ExperimentMetricsAndRepoTests
         Assert.Equal(50.0, m.P50LatencyMs);
         Assert.Equal(95.0, m.P95LatencyMs);
         Assert.Equal(99.0, m.P99LatencyMs);
-        Assert.Null(m.NodeImbalanceStdDev); // no routed samples
+        Assert.Null(m.NodeImbalanceStdDev);
         Assert.Empty(m.NodeBreakdown);
 
         Assert.Equal(0.0, ExperimentMetricsCalculator.Compute(samples, 0).AchievedRps);
@@ -87,7 +86,6 @@ public class ExperimentMetricsAndRepoTests
         Assert.Equal(40.0, s.NodeImbalanceStdDev);
         Assert.Equal(0.0, one.NodeImbalanceStdDev);
 
-        // Breakdown is ordered by NodeId ascending and carries per-node stats.
         Assert.Equal(new[] { "node-a", "node-b" }, s.NodeBreakdown.Select(n => n.NodeId).ToArray());
         Assert.Equal(10, s.NodeBreakdown[0].Requests);
         Assert.Equal(10, s.NodeBreakdown[0].Errors);
@@ -120,7 +118,7 @@ public class ExperimentMetricsAndRepoTests
         string csv;
         try
         {
-            CultureInfo.CurrentCulture = new CultureInfo("de-DE"); // comma decimals must NOT leak
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
             csv = ExperimentCsvFormatter.Format(run, [sample]);
         }
         finally
@@ -154,7 +152,6 @@ public class ExperimentMetricsAndRepoTests
             {
                 await setup.Database.EnsureCreatedAsync();
 
-                // Seed the parent workload with raw SQL (all mapped columns) so the FK is satisfied.
                 await setup.Database.ExecuteSqlRawAsync(
                     "INSERT INTO workload_specs (workload_id, name, runtime, artifact, arguments, health_path, replicas, " +
                     "min_cpu_cores, min_ram_mb, required_capabilities_json, exclusive_gpu, prefer_low_load, prefer_low_rtt, " +
@@ -180,9 +177,8 @@ public class ExperimentMetricsAndRepoTests
             await repo.CreateRunAsync(NewRun("exp-a", 0));
             await repo.CreateRunAsync(NewRun("exp-b", 5));
 
-            await repo.AddSamplesBatchAsync([]); // empty batch is a no-op
+            await repo.AddSamplesBatchAsync([]);
 
-            // Inserted in reverse chronological order; reads must come back chronological.
             var batch = Enumerable.Range(0, 150)
                 .Select(i => Sample(i + 1, ok: i % 25 != 0, node: i % 2 == 0 ? "node-a" : "node-b",
                     offsetMs: (149 - i) * 10, experimentId: "exp-a"))
@@ -197,13 +193,12 @@ public class ExperimentMetricsAndRepoTests
 
             var both = await repo.GetRunsByIdsAsync(["exp-a", "exp-b", "missing"]);
             Assert.Equal(2, both.Count);
-            Assert.Equal(new[] { "exp-b", "exp-a" }, both.Select(r => r.ExperimentId).ToArray()); // newest first
+            Assert.Equal(new[] { "exp-b", "exp-a" }, both.Select(r => r.ExperimentId).ToArray());
 
             var listed = await repo.GetRunsAsync("wl-1");
             Assert.Equal(2, listed.Count);
             Assert.Equal("exp-b", listed[0].ExperimentId);
 
-            // Finish a run: persist computed summary + status.
             var metrics = ExperimentMetricsCalculator.Compute(samples, 30);
             var run = (await repo.GetRunAsync("exp-a"))!;
             run.Status = ExperimentStatus.Completed;
@@ -227,7 +222,7 @@ public class ExperimentMetricsAndRepoTests
             SqliteConnection.ClearAllPools();
             foreach (var suffix in new[] { "", "-wal", "-shm", "-journal" })
             {
-                try { File.Delete(dbPath + suffix); } catch { /* best effort */ }
+                try { File.Delete(dbPath + suffix); } catch { }
             }
         }
     }

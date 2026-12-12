@@ -7,7 +7,6 @@ namespace Orbit.Domain.Workloads;
 
 public enum DeploymentStatus { Pending, Starting, Running, Stopping, Stopped, Failed }
 
-/// <summary>Desired workload definition. Runtime is "process" or "docker".</summary>
 public class WorkloadSpec
 {
     public required string WorkloadId { get; set; }

@@ -17,7 +17,6 @@ export function markTourSeen(): void {
   try {
     window.localStorage.setItem(TOUR_STORAGE_KEY, '1');
   } catch {
-    // Storage unavailable (private mode, blocked) — the tour simply replays next load.
   }
 }
 
@@ -29,9 +28,7 @@ export interface GuidedTourProps {
 }
 
 interface MissionControl {
-  /** The tutorial bus action that auto-checks this row. */
   id: TutorialActionId;
-  /** `data-tour` attribute of the element to spotlight, or null when there is nothing to point at. */
   target: string | null;
   button: string;
   detail: string;
@@ -70,7 +67,6 @@ const ALL_STEPS: Mission[] = [
         detail: 'Switches the Project Profiler to scan real files on disk safely without running heavy code locally.',
       },
       {
-        // The bus emits 'profiler-candidate-analyzed' once the scan succeeds; the spotlight targets the load button.
         id: 'profiler-candidate-analyzed',
         target: 'profiler-load-candidate',
         button: 'Load Tutorial Candidate',
@@ -236,7 +232,6 @@ async function copyText(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // Fall through to the legacy path.
   }
   try {
     const area = document.createElement('textarea');
@@ -258,7 +253,6 @@ const findTarget = (target: string) => document.querySelector<HTMLElement>(`[dat
 
 interface SpotRect { top: number; left: number; width: number; height: number }
 
-/** Non-blocking highlight ring around the live element of the next unchecked action. */
 function TutorialSpotlight({ target, label }: { target: string; label: string }) {
   const [rect, setRect] = useState<SpotRect | null>(null);
 
@@ -327,7 +321,6 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
   const [cleaning, setCleaning] = useState(false);
   const [cleanStatus, setCleanStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Keep latest values in refs so effects only react to the `open` transition.
   const stepsRef = useRef(steps);
   const selectRef = useRef(onSelectTab);
   const closeRef = useRef(onClose);
@@ -350,11 +343,9 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
     try {
       audioRef.current.playServerHover(current.size % 5);
     } catch {
-      // A failing chime must never break the tutorial.
     }
   }, []);
 
-  // On open (false -> true): reset to the first mission, clear progress, and check for an empty slate.
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
@@ -379,7 +370,6 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
     return () => { cancelled = true; };
   }, [open, markDone]);
 
-  // Real actions from the app auto-check rows.
   useEffect(() => {
     if (!open) return undefined;
     return subscribeTutorialAction(markDone);
@@ -396,7 +386,6 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
     closeRef.current();
   };
 
-  // Escape closes the tutorial (and marks it seen).
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -409,7 +398,6 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // The "Copied!" confirmation clears itself.
   useEffect(() => {
     if (copied === null) return undefined;
     const timer = window.setTimeout(() => setCopied(null), 1500);
@@ -442,7 +430,6 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
           markDone('sandbox-cleaned');
         }
         setCleanStatus({ ok: true, text: 'Workspace wiped clean — ready to start fresh!' });
-        // Bounce the tab so the page behind the card reloads its now-empty lists.
         const tabKey = stepsRef.current[Math.min(stepIndexRef.current, stepsRef.current.length - 1)]?.tabKey;
         if (tabKey) {
           selectRef.current('infrastructure');
@@ -482,7 +469,6 @@ export function GuidedTour({ open, visibleTabs, onSelectTab, onClose }: GuidedTo
     if (await copyText(text)) setCopied(text);
   };
 
-  // Rows are indicators of real actions; clicking one only points at its target, never fake-checks it.
   const focusTarget = (control: MissionControl) => {
     if (!control.target) return;
     const el = findTarget(control.target);

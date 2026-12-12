@@ -55,7 +55,6 @@ export interface ClusterSnapshotDto {
   recentEvents: NodeEventDto[];
 }
 
-// ---------- Stage 2: workloads & scheduling ----------
 export type WorkloadRuntime = 'process' | 'docker';
 export type SchedulingStrategyName = 'FirstFit' | 'ResourceAware' | 'Predictive';
 export type DeploymentStatus = 'Pending' | 'Starting' | 'Running' | 'Stopping' | 'Stopped' | 'Failed';
@@ -141,7 +140,6 @@ export interface DeployWorkloadResponse {
   instance: DeploymentInstanceDto | null;
 }
 
-// ---------- Stage 3: traffic routing ----------
 export type RoutingStrategyName = 'RoundRobin' | 'LeastConnections' | 'InfrastructureAware';
 export type CircuitState = 'Closed' | 'Open' | 'HalfOpen';
 
@@ -173,11 +171,10 @@ export interface RoutingSnapshotDto {
   instances: InstanceRoutingStatsDto[];
 }
 
-/** Client-side result of one request sent through /route (never an exception, even for 5xx or network errors). */
 export interface RouteProbeResult {
   id: number;
   sentAtMs: number;
-  status: number; // 0 = network failure
+  status: number;
   targetNode: string | null;
   instanceId: string | null;
   strategy: string | null;
@@ -187,7 +184,6 @@ export interface RouteProbeResult {
   error: string | null;
 }
 
-// ---------- Stage 4: LOADOUT experiments ----------
 export type ExperimentStatus = 'Pending' | 'Running' | 'Completed' | 'Cancelled' | 'Failed';
 
 export interface StartExperimentRequest {
@@ -279,7 +275,6 @@ export interface PreviewPlacementRequest {
   strategyOverride?: SchedulingStrategyName | null;
 }
 
-// ---------- Stage 5.5: computational profiler & escalation simulator ----------
 export type ProfilerSourceType = 'preset' | 'github' | 'local';
 export type OptimizationCategory = 'gpu_graphics' | 'ai_ml' | 'media_bandwidth' | 'memory_data' | 'compute_runtime';
 export type OptimizationSimulationKind = 'none' | 'compress-3d' | 'quantize-model' | 'optimize-media' | 'add-gpu-node';
@@ -359,7 +354,6 @@ export interface EscalationReportDto {
   tiers: EscalationTierDto[];
 }
 
-// ---------- Stage 6: MLOps & AI Optimization Advisor ----------
 export interface MlopsStatusDto {
   online: boolean;
   serviceUrl: string;

@@ -27,7 +27,6 @@ const MODE_LABEL: Record<GlobalAudioMode, string> = {
 };
 
 export default function App() {
-  // Lifted here so switching tabs never drops the SignalR connection.
   const cluster = useOrbitCluster();
   const [operator, setOperator] = useState<string | null>(() => getStoredOperator());
   const [forceTutorialNonce, setForceTutorialNonce] = useState(0);
@@ -65,7 +64,6 @@ function AppShell({ cluster, operator, forceTutorialNonce, onSignOut }: {
   const { health, capabilities, connectionState, nodes } = cluster;
   const [activeTab, setActiveTab] = useState('infrastructure');
   const [tourOpen, setTourOpen] = useState(() => !hasSeenTour());
-  // Login can force the tutorial open even if it was seen before.
   useEffect(() => {
     if (forceTutorialNonce > 0) setTourOpen(true);
   }, [forceTutorialNonce]);

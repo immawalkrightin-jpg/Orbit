@@ -27,10 +27,6 @@ public class TrafficPulseAndPreviewTests : IAsyncLifetime
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"orbit-pulse-{Guid.NewGuid():N}.db");
     private ServiceProvider _services = null!;
 
-    // ------------------------------------------------------------------
-    // HARNESS (adapt to match the helpers used by existing Orbit.UnitTests):
-    // DbContext / repository / entity names below are assumptions.
-    // ------------------------------------------------------------------
     public async Task InitializeAsync()
     {
         var services = new ServiceCollection();
@@ -52,7 +48,7 @@ public class TrafficPulseAndPreviewTests : IAsyncLifetime
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {
-            try { File.Delete(_dbPath + suffix); } catch (IOException) { /* best effort */ }
+            try { File.Delete(_dbPath + suffix); } catch (IOException) { }
         }
     }
 
@@ -120,9 +116,6 @@ public class TrafficPulseAndPreviewTests : IAsyncLifetime
         }
     }
 
-    // ------------------------------------------------------------------
-    // Test 1
-    // ------------------------------------------------------------------
     [Fact]
     public async Task PreviewPlacement_EvaluatesLiveCapacityAndLeases_WithoutMutatingDatabase()
     {
@@ -195,9 +188,6 @@ public class TrafficPulseAndPreviewTests : IAsyncLifetime
         Assert.Equal(leasesBefore, await db.Leases.CountAsync());
     }
 
-    // ------------------------------------------------------------------
-    // Test 2
-    // ------------------------------------------------------------------
     [Fact]
     public async Task TrafficRouter_EmitsAggregatedTrafficPulses_WithRetriesAndTrailingFlush()
     {

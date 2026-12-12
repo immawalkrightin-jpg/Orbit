@@ -32,7 +32,6 @@ public class HeartbeatReaperService(
         }
         catch (Exception) when (stoppingToken.IsCancellationRequested)
         {
-            // Normal shutdown.
         }
     }
 
@@ -47,7 +46,6 @@ public class HeartbeatReaperService(
                 _options.DegradedAfter, _options.OfflineAfter);
             if (next == node.Status || next == NodeStatus.Online) continue;
 
-            // LastSeenUtc is passed through unchanged: the node has not been heard from.
             await repo.UpdateNodeHealthAsync(node.NodeId, next, node.LastSeenUtc, null, ct);
 
             var offline = next == NodeStatus.Offline;

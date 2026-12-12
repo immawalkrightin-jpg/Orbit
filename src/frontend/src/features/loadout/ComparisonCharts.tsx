@@ -7,10 +7,6 @@ import type { ExperimentProgressDto, ExperimentRunDto } from "../../shared/types
 
 echarts.use([BarChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
-/* -------------------------------------------------------------------------- */
-/* Loose DTO readers — the ONLY place that knows DTO property names.          */
-/* If a field name differs in types.ts, add it to the key lists below.        */
-/* -------------------------------------------------------------------------- */
 type R = Record<string, unknown>;
 
 function num(o: unknown, keys: string[]): number {
@@ -133,9 +129,6 @@ export function readProgress(p: ExperimentProgressDto, durationSeconds = 0): Pro
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Chart panel                                                                */
-/* -------------------------------------------------------------------------- */
 const PALETTE = ["#7c9cff", "#2dd4bf", "#f5b94a", "#f26d85", "#a78bfa", "#60a5fa"];
 const AXIS = "#8b93a7";
 const GRID = "#2a3040";
@@ -178,9 +171,6 @@ function BarPanel({ categories, series }: { categories: string[]; series: { name
   return <div ref={ref} className="lo-chart" />;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Delta table                                                                */
-/* -------------------------------------------------------------------------- */
 type Metric = { label: string; get: (r: RunView) => number; digits: number; lowerIsBetter: boolean };
 const METRICS: Metric[] = [
   { label: "Achieved RPS", get: (r) => r.rps, digits: 1, lowerIsBetter: false },
@@ -241,9 +231,6 @@ function DeltaTable({ views }: { views: RunView[] }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Public component                                                           */
-/* -------------------------------------------------------------------------- */
 export function ComparisonCharts({ runs }: { runs: ExperimentRunDto[] }) {
   if (runs.length < 2) return null;
   const views = runs.map(readRun);

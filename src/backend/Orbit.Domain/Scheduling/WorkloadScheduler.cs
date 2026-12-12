@@ -6,10 +6,6 @@ using Orbit.Domain.Workloads;
 
 namespace Orbit.Domain.Scheduling;
 
-/// <summary>
-/// Pure, deterministic placement engine: hard-constraint filter, then strategy scoring,
-/// then highest score wins with NodeId (ordinal, ascending) as the tie-break.
-/// </summary>
 public sealed class WorkloadScheduler
 {
     public const string DefaultStrategyName = ResourceAwareStrategy.StrategyName;

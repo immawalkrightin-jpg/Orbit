@@ -41,7 +41,6 @@ export interface TerminalContext {
   clear: () => void;
 }
 
-/** A terminal command. Stage 6 (MLOps / AI) commands plug in by adding entries to COMMANDS. */
 export interface CommandHandler {
   usage: string;
   summary: string;
@@ -99,7 +98,6 @@ function lookup<T>(table: Record<string, T>, raw: string | undefined): T | undef
   return hasKey(table, key) ? table[key] : undefined;
 }
 
-/** Pops a trailing argument off `args` when it parses against `table`. */
 function splitTrailing<T>(args: string[], table: Record<string, T>): { rest: string[]; value?: T } {
   if (args.length === 0) return { rest: [] };
   const value = lookup(table, args[args.length - 1]);
@@ -116,7 +114,6 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : null;
 }
 
-/** Finds a placement decision in a deploy response or a 409 error payload, whatever its wrapping. */
 function extractDecision(value: unknown, depth = 0): PlacementDecisionDto | null {
   const record = asRecord(value);
   if (!record || depth > 2) return null;

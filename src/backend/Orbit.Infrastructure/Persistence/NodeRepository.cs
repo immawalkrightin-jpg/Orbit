@@ -7,7 +7,6 @@ public class NodeRepository(OrbitDbContext db) : INodeRepository
 {
     public async Task UpsertNodeAsync(WorkerNode node, IReadOnlyCollection<NodeCapability> capabilities, CancellationToken ct)
     {
-        // Copy first, so the caller's objects are never tracked or mutated.
         var caps = capabilities
             .Select(c => new NodeCapability { NodeId = node.NodeId, Key = c.Key, Value = c.Value, IsSimulated = c.IsSimulated })
             .ToList();
@@ -32,7 +31,6 @@ public class NodeRepository(OrbitDbContext db) : INodeRepository
 
     public async Task<WorkerNode?> UpdateCapabilitiesAsync(string nodeId, IReadOnlyCollection<NodeCapability> capabilities, CancellationToken ct)
     {
-        // Deduplicate by trimmed key (case-insensitive, last wins) into fresh rows, so the caller's objects are never tracked.
         var byKey = new Dictionary<string, NodeCapability>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in capabilities)
         {
@@ -82,7 +80,6 @@ public class NodeRepository(OrbitDbContext db) : INodeRepository
         await tx.CommitAsync(ct);
     }
 
-    // A null RTT keeps the last measured value.
     public Task UpdateNodeHealthAsync(string nodeId, NodeStatus status, DateTimeOffset lastSeenUtc, double? lastRttMs, CancellationToken ct) =>
         db.Nodes.Where(n => n.NodeId == nodeId).ExecuteUpdateAsync(s => s
             .SetProperty(n => n.Status, status)

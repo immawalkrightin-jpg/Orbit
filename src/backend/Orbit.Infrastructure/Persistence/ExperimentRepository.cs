@@ -56,12 +56,10 @@ public class ExperimentRepository(OrbitDbContext db) : IExperimentRepository
         db.ExperimentSamples.AddRange(samples);
         try
         {
-            // One SaveChangesAsync => one SQLite transaction => minimal write-lock time.
             await db.SaveChangesAsync(ct);
         }
         finally
         {
-            // Don't let tens of thousands of samples pile up in the change tracker.
             foreach (var s in samples)
                 db.Entry(s).State = EntityState.Detached;
         }

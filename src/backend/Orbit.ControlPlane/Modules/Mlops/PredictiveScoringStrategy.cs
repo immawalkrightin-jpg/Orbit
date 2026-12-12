@@ -3,11 +3,6 @@ using Orbit.Domain.Workloads;
 
 namespace Orbit.ControlPlane.Modules.Mlops;
 
-/// <summary>
-/// Scores candidates by the ML-predicted latency (lower latency => higher score).
-/// When the ML service is offline, slow (300 ms budget) or returns garbage, the candidate is
-/// scored by <see cref="ResourceAwareStrategy"/> instead so scheduling never blocks or fails.
-/// </summary>
 public sealed class PredictiveScoringStrategy(
     IMlLatencyPredictor predictor,
     ResourceAwareStrategy? fallback = null) : ISchedulingStrategy

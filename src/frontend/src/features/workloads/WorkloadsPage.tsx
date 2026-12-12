@@ -22,7 +22,6 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 const sortDeployments = (list: DeploymentInstanceDto[]) =>
   [...list].sort((a, b) => utcMs(b.createdAtUtc) - utcMs(a.createdAtUtc));
 
-// Insert or replace by id, ignoring an update that is older than what is already shown.
 function upsertDeployment(list: DeploymentInstanceDto[], next: DeploymentInstanceDto) {
   const existing = list.find((d) => d.instanceId === next.instanceId);
   if (existing && utcMs(existing.updatedAtUtc) > utcMs(next.updatedAtUtc)) return list;
@@ -69,14 +68,13 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
     }
   }, []);
 
-  // Reload on mount and whenever the cluster re-syncs (e.g. after a Control Plane restart).
   useEffect(() => {
     void load();
   }, [load, syncCount]);
 
   useEffect(() => subscribeDeployments((deployment) => {
     setDeployments((prev) => upsertDeployment(prev, deployment));
-    void refreshWorkloads(); // Keeps activeInstances counts current.
+    void refreshWorkloads();
   }), [subscribeDeployments, refreshWorkloads]);
 
   const handleCreate = async (request: CreateWorkloadRequest) => {
@@ -91,7 +89,6 @@ export function WorkloadsPage({ cluster }: { cluster: OrbitCluster }) {
       const override = overrides[workload.workloadId] || null;
       const response = await deployWorkload(workload.workloadId, override);
       setBanner({ tone: response.succeeded ? 'good' : 'bad', text: `${workload.name}: ${response.message}` });
-      // Shown on success and on a 409 alike, so the trace explains a failed placement.
       setTrace((prev) => ({
         workloadId: workload.workloadId,
         workloadName: workload.name,

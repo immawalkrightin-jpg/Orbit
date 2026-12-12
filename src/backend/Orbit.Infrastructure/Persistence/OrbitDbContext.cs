@@ -14,7 +14,6 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
     public DbSet<NodeTelemetrySnapshot> Telemetry => Set<NodeTelemetrySnapshot>();
     public DbSet<NodeEvent> Events => Set<NodeEvent>();
 
-    // Stage 2: workload scheduling
     public DbSet<WorkloadSpec> Workloads => Set<WorkloadSpec>();
     public DbSet<DeploymentInstance> Deployments => Set<DeploymentInstance>();
     public DbSet<ResourceLease> Leases => Set<ResourceLease>();
@@ -22,11 +21,9 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
 
     public DbSet<WorkloadRoutingPolicy> RoutingPolicies => Set<WorkloadRoutingPolicy>();
 
-    // Stage 4: LOADOUT experiments
     public DbSet<ExperimentRun> Experiments => Set<ExperimentRun>();
     public DbSet<ExperimentSample> ExperimentSamples => Set<ExperimentSample>();
 
-    // SQLite cannot ORDER BY DateTimeOffset, so timestamps are stored as UTC ticks.
     private sealed class UtcTicksConverter() : ValueConverter<DateTimeOffset, long>(
         v => v.UtcTicks,
         v => new DateTimeOffset(v, TimeSpan.Zero));
@@ -94,8 +91,6 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
             e.HasOne<WorkerNode>().WithMany().HasForeignKey(x => x.NodeId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.OccurredAtUtc).IsDescending();
         });
-
-        // ---------------- Stage 2: workload scheduling ----------------
 
         model.Entity<WorkloadSpec>(e =>
         {
@@ -182,8 +177,6 @@ public class OrbitDbContext(DbContextOptions<OrbitDbContext> options) : DbContex
             e.HasOne<WorkloadSpec>().WithMany().HasForeignKey(x => x.WorkloadId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.WorkloadId, x.DecidedAtUtc }).IsDescending(false, true);
         });
-
-        // ---------------- Stage 4: LOADOUT experiments ----------------
 
         model.Entity<ExperimentRun>(e =>
         {

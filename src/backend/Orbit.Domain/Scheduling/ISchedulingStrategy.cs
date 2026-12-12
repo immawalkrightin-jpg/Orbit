@@ -3,7 +3,6 @@ using Orbit.Domain.Workloads;
 
 namespace Orbit.Domain.Scheduling;
 
-/// <summary>Scores a candidate that has already passed <see cref="HardConstraintFilter"/>. Higher is better.</summary>
 public interface ISchedulingStrategy
 {
     string Name { get; }

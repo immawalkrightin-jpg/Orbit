@@ -1,11 +1,8 @@
-/* Stage 5C: sub-HUD, What-If banner, cable cards, Orbit Terminal. Load after twin3d.css. */
-
 .twin-shell {
   --tw-cyan: #4cc3e0;
   --tw-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* ---------- sub-HUD ---------- */
 .twin-hud-sub {
   position: absolute;
   top: 52px;
@@ -19,7 +16,6 @@
   z-index: 3;
 }
 .twin-hud-sub > * { pointer-events: auto; }
-/* keep the right-hand inspector clear of the second HUD row */
 .twin-shell:has(.twin-hud-sub) .twin-inspector { top: 96px; }
 
 .twin-select {
@@ -89,7 +85,6 @@
 .twin-btn.active { color: var(--tw-teal); border-color: var(--tw-teal); background: rgba(45, 226, 192, 0.12); }
 .twin-btn.tiny { padding: 2px 8px; font-size: 11px; border-radius: 3px; }
 
-/* ---------- What-If banner ---------- */
 .twin-whatif-banner {
   --note: var(--tw-purple);
   position: absolute;
@@ -112,7 +107,6 @@
 .twin-whatif-tag { flex: none; font-family: var(--tw-mono); font-size: 11px; font-weight: 600; color: var(--note); }
 .twin-whatif-text { min-width: 0; overflow-wrap: anywhere; }
 
-/* ---------- cable tooltip, inspector, telemetry ---------- */
 .twin-cable-card,
 .twin-cable-inspector {
   position: absolute;
@@ -159,7 +153,6 @@
 .twin-shell .circuit-open,
 .twin-shell .twin-num-bad { color: var(--tw-red); }
 
-/* ---------- Orbit Terminal ---------- */
 .twin-terminal {
   position: absolute;
   left: 12px;
@@ -240,7 +233,6 @@
 }
 
 @media (max-width: 900px) {
-  /* the top HUD stacks here, so the rows below move down */
   .twin-hud-sub { top: 96px; }
   .twin-whatif-banner { top: 144px; border-radius: 4px; }
   .twin-cable-inspector { top: auto; bottom: 64px; left: 12px; width: auto; max-height: 55%; }

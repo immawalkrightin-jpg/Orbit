@@ -54,7 +54,6 @@ function BarPanel({ title, option, empty }: { title: string; option: EChartsCore
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
 
-  // Init/dispose once per mount (StrictMode mounts twice: the cleanup disposes the first instance).
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;

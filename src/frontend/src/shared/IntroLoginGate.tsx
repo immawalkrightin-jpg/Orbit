@@ -19,7 +19,6 @@ export function clearStoredOperator(): void {
   try {
     window.sessionStorage.removeItem(SESSION_USER_KEY);
   } catch {
-    /* storage unavailable — nothing to clear */
   }
 }
 
@@ -46,7 +45,6 @@ export function IntroLoginGate({ onAuthenticated }: IntroLoginGateProps) {
   const [error, setError] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
 
-  // Auto-advance, or skip via Escape / Space.
   useEffect(() => {
     if (phase !== 'intro') return undefined;
     const timer = window.setTimeout(() => setPhase('login'), INTRO_MS);
@@ -81,11 +79,8 @@ export function IntroLoginGate({ onAuthenticated }: IntroLoginGateProps) {
     try {
       window.sessionStorage.setItem(SESSION_USER_KEY, name);
     } catch {
-      /* session storage blocked — the session simply won't survive a reload */
     }
 
-    // Everything above is synchronous, so this call still runs inside the submit gesture
-    // and the browser lets the AudioContext resume.
     const arming = audio.armOnEntry().catch(() => undefined);
     await arming;
     onAuthenticated(name, startFreshMission);

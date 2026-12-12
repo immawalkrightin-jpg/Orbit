@@ -1,5 +1,3 @@
-/* ORBIT intro + login gate — flat matte carbon, hairlines, no glow. */
-
 .gate-root {
   position: fixed;
   inset: 0;
@@ -25,7 +23,6 @@
   padding: 16px;
 }
 
-/* ---------- Emblem ---------- */
 .gate-emblem {
   width: 72px;
   height: 72px;
@@ -66,7 +63,6 @@
 .gate-core { fill: #eceff4; }
 .gate-core-tick { fill: #2cb5a0; }
 
-/* ---------- Intro boot telemetry ---------- */
 .gate-boot-log {
   margin: 0;
   padding: 0;
@@ -105,7 +101,6 @@
 }
 .gate-skip:hover { color: #eceff4; border-color: #323846; }
 
-/* ---------- Login card ---------- */
 .gate-login-card {
   width: min(400px, calc(100vw - 32px));
   background: #111318;
@@ -202,7 +197,6 @@
 .gate-submit:hover:not(:disabled) { background: #6aafff; border-color: #6aafff; }
 .gate-submit:disabled { opacity: 0.6; cursor: default; }
 
-/* ---------- Sidebar operator strip / sign out ---------- */
 .sidebar-operator {
   display: flex;
   align-items: center;
@@ -236,7 +230,6 @@
 }
 .sidebar-signout:hover { color: #eceff4; border-color: #4c9aff; }
 
-/* ---------- Keyframes ---------- */
 @keyframes gate-ring-draw {
   to { stroke-dashoffset: 0; }
 }

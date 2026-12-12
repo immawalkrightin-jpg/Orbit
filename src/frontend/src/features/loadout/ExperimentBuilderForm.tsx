@@ -32,7 +32,6 @@ const PRESETS: Preset[] = [
   { key: "failover", label: "Failover Stress (Fault @ 4s)", hint: "20 RPS · 4 conc · 10s · fault @ 4s", strategy: "InfrastructureAware", rps: 20, conc: 4, dur: 10, ramp: 0, fault: 4 },
 ];
 
-/** Loose numeric reader so the dropdown works regardless of the exact DTO field name. */
 function readNum(o: unknown, keys: string[]): number | null {
   for (const k of keys) {
     const v = (o as Record<string, unknown>)?.[k];
@@ -106,7 +105,6 @@ export function ExperimentBuilderForm({ workloads, onStart }: Props) {
     setServerError(null);
     if (hasErrors) return;
 
-    // If the backend DTO uses different property names, adjust them here (single place).
     const req: StartExperimentRequest = {
       name: name.trim(),
       workloadId: effectiveWorkload,

@@ -10,8 +10,6 @@ public class WorkloadSchedulerTests
     private static readonly WorkloadScheduler Scheduler =
         new(new ISchedulingStrategy[] { new FirstFitStrategy(), new ResourceAwareStrategy() });
 
-    // ---------------- Hard constraints ----------------
-
     [Theory]
     [InlineData(NodeStatus.Offline)]
     [InlineData(NodeStatus.Degraded)]
@@ -94,8 +92,6 @@ public class WorkloadSchedulerTests
         }, reasons);
     }
 
-    // ---------------- Strategies ----------------
-
     [Fact]
     public void FirstFit_PicksAlphabeticallyFirstEligible_ResourceAware_PicksBestHeadroom()
     {
@@ -104,14 +100,12 @@ public class WorkloadSchedulerTests
         var firstFit = Scheduler.Schedule(Spec(), candidates, "FirstFit");
         var resourceAware = Scheduler.Schedule(Spec(), candidates, "ResourceAware");
 
-        // FirstFit: node-a is offline, so node-b is the first eligible by NodeId.
         Assert.True(firstFit.Succeeded);
         Assert.Equal("FirstFit", firstFit.StrategyName);
         Assert.Equal("node-b", firstFit.SelectedNodeId);
         Assert.Equal(new[] { "node-a", "node-b", "node-c" }, firstFit.Evaluations.Select(e => e.NodeId));
         Assert.Equal(100.0, firstFit.Evaluations.Single(e => e.NodeId == "node-b").ScoreBreakdown["firstFit"]);
 
-        // ResourceAware: node-c is idle, unreserved and close.
         Assert.True(resourceAware.Succeeded);
         Assert.Equal("ResourceAware", resourceAware.StrategyName);
         Assert.Equal("node-c", resourceAware.SelectedNodeId);
@@ -198,11 +192,8 @@ public class WorkloadSchedulerTests
         Assert.Contains("Unknown strategy 'Quantum'", fallback.Summary);
     }
 
-    // ---------------- Helpers ----------------
-
     private static NodeCapacitySnapshot[] MixedCluster() => new[]
     {
-        // Deliberately unsorted input.
         Snap(Node("node-c", cpuPercent: 10, rttMs: 5)),
         Snap(Node("node-a", NodeStatus.Offline, cpuPercent: 0, rttMs: 1)),
         Snap(Node("node-b", cpuPercent: 90, rttMs: 200), reservedCpu: 6, reservedRamMb: 12288),

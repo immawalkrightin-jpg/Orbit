@@ -5,11 +5,6 @@ using Orbit.Domain.Workloads;
 
 namespace Orbit.Domain.Scheduling;
 
-/// <summary>
-/// Weighted 0..100 score: CPU headroom (0.30), RAM headroom (0.30),
-/// low load (0.25, if PreferLowLoad) and low RTT (0.15, if PreferLowRtt),
-/// normalized by the sum of active weights. Only active components appear in the breakdown.
-/// </summary>
 public sealed class ResourceAwareStrategy : ISchedulingStrategy
 {
     public const string StrategyName = "ResourceAware";

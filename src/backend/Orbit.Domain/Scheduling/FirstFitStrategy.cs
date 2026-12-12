@@ -3,10 +3,6 @@ using Orbit.Domain.Workloads;
 
 namespace Orbit.Domain.Scheduling;
 
-/// <summary>
-/// Every eligible node scores the same, so the scheduler's NodeId-ascending
-/// tie-break selects the first eligible node deterministically.
-/// </summary>
 public sealed class FirstFitStrategy : ISchedulingStrategy
 {
     public const string StrategyName = "FirstFit";

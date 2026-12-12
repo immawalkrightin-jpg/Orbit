@@ -17,7 +17,7 @@ public class VirtualTelemetryAndCapabilitiesTests : IAsyncLifetime
         foreach (var path in new[] { _dbPath, _dbPath + "-wal", _dbPath + "-shm" })
         {
             try { if (File.Exists(path)) File.Delete(path); }
-            catch (IOException) { /* best effort cleanup */ }
+            catch (IOException) { }
         }
         return Task.CompletedTask;
     }

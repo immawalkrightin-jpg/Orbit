@@ -49,23 +49,20 @@ catch (Exception ex)
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
-    e.Cancel = true; // Let RunAsync unwind instead of killing the process.
+    e.Cancel = true;
     cts.Cancel();
 };
 
 Console.WriteLine($"Orbit worker '{profile.NodeId}' -> {host}:{port} (profile: {profilePath}, telemetry: {telemetryMode}" + (authToken is null ? "" : ", auth: token") + ")");
-// Disposed on exit, which also stops any workload processes still running.
 await using var runner = new LocalProcessWorkloadRunner(log: Console.WriteLine);
 
 IResourceSampler sampler;
 if (telemetryMode == "host")
 {
-    // Real multi-machine LAN: report the actual host's load.
     sampler = new SystemResourceSampler(profile.SimulatedCpuCores, profile.SimulatedRamMb);
 }
 else
 {
-    // Isolated virtual server: load comes only from workloads running on this node.
     var totalCores = profile.SimulatedCpuCores ?? Environment.ProcessorCount;
     var totalRamMb = profile.SimulatedRamMb ?? 16384L;
     sampler = new VirtualResourceSampler(

@@ -227,7 +227,6 @@ public sealed class WorkerTcpGatewayTests : IAsyncLifetime
                 (WorkerNode Node, NodeTelemetrySnapshot? Latest)? result = null;
                 if (_nodes.TryGetValue(nodeId, out var node))
                 {
-                    // A snapshot of the status, as a database read would return.
                     var copy = new WorkerNode
                     {
                         NodeId = node.NodeId,

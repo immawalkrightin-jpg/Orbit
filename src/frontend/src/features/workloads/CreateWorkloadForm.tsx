@@ -57,7 +57,6 @@ const PRESETS: { label: string; hint: string; values: Partial<FormValues> }[] = 
 ];
 
 interface Props {
-  /** Rejects with the server's error message on failure. */
   onCreate: (request: CreateWorkloadRequest) => Promise<void>;
 }
 

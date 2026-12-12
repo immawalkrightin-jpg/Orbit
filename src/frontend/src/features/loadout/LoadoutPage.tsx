@@ -74,12 +74,10 @@ export function LoadoutPage({ cluster }: { cluster: OrbitCluster }) {
     }
   }, []);
 
-  // Mount + whenever the cluster reports a sync.
   useEffect(() => {
     void refreshAll();
   }, [refreshAll, cluster.syncCount]);
 
-  // Live progress subscription.
   const refreshRef = useRef(refreshRuns);
   refreshRef.current = refreshRuns;
   const subscribe = cluster.subscribeExperimentProgress;
@@ -100,7 +98,6 @@ export function LoadoutPage({ cluster }: { cluster: OrbitCluster }) {
     });
   }, [subscribe]);
 
-  // Auto-compare when 2+ runs are selected.
   useEffect(() => {
     if (selected.length < 2) {
       setComparison(null);
@@ -128,7 +125,7 @@ export function LoadoutPage({ cluster }: { cluster: OrbitCluster }) {
   }, [views, progress]);
 
   async function handleStart(req: StartExperimentRequest) {
-    await startExperiment(req); // errors bubble to the form for inline display
+    await startExperiment(req);
     await refreshRuns();
   }
 

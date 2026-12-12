@@ -46,7 +46,7 @@ type CircuitState = keyof typeof CIRCUIT_RANK;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-const VERTEX_SHADER = /* glsl */ `
+const VERTEX_SHADER = `
   varying vec2 vUv;
   varying vec3 vNormalV;
   varying vec3 vViewDir;
@@ -59,7 +59,7 @@ const VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-const FRAGMENT_SHADER = /* glsl */ `
+const FRAGMENT_SHADER = `
   uniform float uTime;
   uniform vec3 uColor;
   uniform float uHover;
@@ -220,8 +220,6 @@ export class OrbitCableSystem {
     canvas.addEventListener('pointerleave', this.handlePointerLeave);
   }
 
-  // ---------------------------------------------------------------- public API
-
   sync(
     nodes: TwinNodeModel[],
     routingStats: RoutingSnapshotDto[],
@@ -256,7 +254,6 @@ export class OrbitCableSystem {
       });
     });
 
-    // East-West peer cables: only when both endpoints exist and differ.
     peerLinks.forEach((link) => {
       if (link.fromNodeId === link.toNodeId) return;
       if (!this.nodes.has(link.fromNodeId) || !this.nodes.has(link.toNodeId)) return;
@@ -310,7 +307,6 @@ export class OrbitCableSystem {
     this.spawnPackets(nodeId, null, n, latencyMs, isError);
   }
 
-  /** Spawns glowing East-West packets along the peer cable linking the two nodes (either direction). */
   emitPeerBurst(fromNodeId: string, toNodeId: string, count = 2, latencyMs = 18): void {
     if (this.disposed) return;
     let found: CableEntry | null = null;
@@ -405,8 +401,6 @@ export class OrbitCableSystem {
     Object.values(this.packetMaterials).forEach((material) => material.dispose());
     Object.values(this.haloMaterials).forEach((material) => material.dispose());
   }
-
-  // ----------------------------------------------------------------- cables
 
   private createCable(spec: CableSpec): CableEntry {
     const material = new THREE.ShaderMaterial({
@@ -564,8 +558,6 @@ export class OrbitCableSystem {
     return 0;
   }
 
-  // ------------------------------------------------------------------ stats
-
   private ingestRouting(snapshots: RoutingSnapshotDto[]): void {
     this.routeByNode.clear();
     this.routeByKey.clear();
@@ -677,8 +669,6 @@ export class OrbitCableSystem {
     };
   }
 
-  // ---------------------------------------------------------------- packets
-
   private spawnPackets(nodeId: string, workloadId: string | null, count: number, latencyMs: number, isError: boolean): void {
     const forNode: CableEntry[] = [];
     this.cables.forEach((cable) => {
@@ -735,8 +725,6 @@ export class OrbitCableSystem {
       packet.mesh.visible = cable.mesh.visible;
     }
   }
-
-  // ---------------------------------------------------------------- picking
 
   private updatePointer(event: PointerEvent): void {
     const rect = this.twin.getDomElement().getBoundingClientRect();

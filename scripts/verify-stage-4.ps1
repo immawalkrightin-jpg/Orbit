@@ -262,7 +262,6 @@ function Find-Instance($Instances, [string]$InstanceKey) {
     return $null
 }
 
-# Running with host, port, processId and an active lease (exclusive-GPU workloads).
 function Test-InstanceLive($Instance) {
     if ($null -eq $Instance) {
         $script:LastState = 'no instance yet'
@@ -276,7 +275,6 @@ function Test-InstanceLive($Instance) {
     return ($leaseActive -eq $true)
 }
 
-# Running with a valid processId and port (non-exclusive workloads, no lease requirement).
 function Test-InstanceRunning($Instance) {
     if ($null -eq $Instance) { return $false }
     if ([string]$Instance.status -ne 'Running') { return $false }
@@ -309,7 +307,6 @@ function Get-HeaderValue($Headers, [string]$Name) {
     return [string](@($v) -join ',')
 }
 
-# One request through the Vite /route proxy. Never throws on HTTP errors; a transport failure is status 0.
 function Invoke-Route([string]$Url) {
     $code = 0
     $headers = $null
@@ -359,7 +356,6 @@ function New-ExperimentBody([string]$Name, [string]$Strategy) {
     return (ConvertTo-Json -InputObject $payload -Compress)
 }
 
-# Starts an experiment through the Vite proxy, tracks its id, and returns the new experiment id.
 function Start-Experiment([string]$Name, [string]$Strategy) {
     $started = Invoke-Api 'POST' "$ViteUrl/api/loadout/experiments" (New-ExperimentBody $Name $Strategy)
     Assert ($started.Status -eq 202) "POST /api/loadout/experiments ($Name) returned HTTP $($started.Status), expected 202: $($started.Text)"
@@ -370,7 +366,6 @@ function Start-Experiment([string]$Name, [string]$Strategy) {
     return $newId
 }
 
-# Polls the experiment until Completed. Fails immediately on Failed or Cancelled.
 function Wait-ExperimentCompleted([string]$ExperimentId, [int]$TimeoutSec) {
     $last = 'no response'
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -633,7 +628,6 @@ try {
 
         $routeUrl = "$ViteUrl/route/$RouteWorkloadName/$RouteQuery"
 
-        # The router may need a moment to see the new instances; warm up until one request succeeds.
         Wait-Until {
             $probe = Invoke-Route $routeUrl
             $script:LastState = "warm-up status=$($probe.Status)"
@@ -668,12 +662,10 @@ try {
     }
 
     Invoke-Step '9. Stage 4 LOADOUT A/B benchmark, Compare API & ML-ready CSV export' {
-        # ---- Run A: RoundRobin ----
         $idA = Start-Experiment 'verify-s4-rr' 'RoundRobin'
         $runA = Wait-ExperimentCompleted $idA 25
         Assert-RunMetrics $runA 'run A (RoundRobin)'
 
-        # ---- Run B: InfrastructureAware ----
         $idB = Start-Experiment 'verify-s4-infra' 'InfrastructureAware'
         $runB = Wait-ExperimentCompleted $idB 25
         Assert-RunMetrics $runB 'run B (InfrastructureAware)'
@@ -681,7 +673,6 @@ try {
         Write-RunSummary $runA 'A'
         Write-RunSummary $runB 'B'
 
-        # ---- Compare API ----
         $cmp = Invoke-Api 'GET' "$ViteUrl/api/loadout/compare?ids=$idA,$idB"
         Assert ($cmp.Status -eq 200) "GET /api/loadout/compare returned HTTP $($cmp.Status): $($cmp.Text)"
         Assert ($null -ne $cmp.Json) "compare response is not JSON: $($cmp.Text)"
@@ -690,7 +681,6 @@ try {
         Assert ([string]$cmpRuns[0].experimentId -eq $idA) "compare runs[0] is '$($cmpRuns[0].experimentId)', expected $idA"
         Assert ([string]$cmpRuns[1].experimentId -eq $idB) "compare runs[1] is '$($cmpRuns[1].experimentId)', expected $idB"
 
-        # ---- CSV export ----
         $csv = Invoke-Api 'GET' "$ViteUrl/api/loadout/experiments/$idA/export.csv"
         Assert ($csv.Status -eq 200) "GET export.csv returned HTTP $($csv.Status): $($csv.Text)"
         Assert ($csv.ContentType -match 'text/csv') "export.csv Content-Type is '$($csv.ContentType)', expected text/csv"
@@ -705,7 +695,6 @@ try {
         Assert ($cols[11].Trim() -eq '4') "export.csv concurrency is '$($cols[11])', expected 4"
         Write-Host ("       csv: {0} data rows, header OK" -f ($lines.Count - 1))
 
-        # ---- Cleanup the two benchmark runs ----
         foreach ($expId in @($idA, $idB)) {
             $del = Invoke-Api 'DELETE' "$ControlPlaneUrl/api/loadout/experiments/$expId"
             Assert ($del.Status -eq 204) "DELETE experiment $expId returned HTTP $($del.Status), expected 204: $($del.Text)"

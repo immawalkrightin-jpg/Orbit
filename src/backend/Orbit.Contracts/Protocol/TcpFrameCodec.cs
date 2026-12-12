@@ -4,7 +4,6 @@ namespace Orbit.Contracts.Protocol;
 
 public sealed class ProtocolFramingException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>Frame: 4-byte big-endian length, then UTF-8 JSON. Callers must serialize concurrent writes.</summary>
 public static class TcpFrameCodec
 {
     public const int MaxPayloadBytes = 1_048_576;
@@ -20,7 +19,6 @@ public static class TcpFrameCodec
         await stream.FlushAsync(ct);
     }
 
-    /// <returns>null on a clean EOF between frames.</returns>
     public static async Task<ProtocolEnvelope?> ReadAsync(Stream stream, CancellationToken ct = default)
     {
         var header = new byte[4];

@@ -164,7 +164,6 @@ public sealed class LoadoutRunnerTests : IAsyncLifetime
         }
     }
 
-    /// <summary>Tiny raw-socket HTTP/1.1 server that always answers 200 with Orbit routing headers.</summary>
     private sealed class MockHttpServer : IAsyncDisposable
     {
         private readonly TcpListener _listener;
@@ -234,7 +233,7 @@ public sealed class LoadoutRunnerTests : IAsyncLifetime
         {
             _cts.Cancel();
             _listener.Stop();
-            try { await _acceptLoop; } catch { /* shutting down */ }
+            try { await _acceptLoop; } catch { }
             _cts.Dispose();
         }
     }

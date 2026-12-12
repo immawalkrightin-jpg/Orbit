@@ -8,15 +8,9 @@ namespace Orbit.Infrastructure.Persistence;
 
 public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
 {
-    /// <summary>
-    /// Process-wide gate: lease acquisition is a read-check-write sequence, so every
-    /// repository instance (each with its own DbContext/connection) serializes through it.
-    /// </summary>
     private static readonly SemaphoreSlim LeaseGate = new(1, 1);
 
     private const int MaxDecisionPage = 500;
-
-    // ---------------- Workloads ----------------
 
     public async Task<WorkloadSpec> CreateWorkloadAsync(WorkloadSpec spec, CancellationToken ct = default)
     {
@@ -43,7 +37,6 @@ public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
         if (spec is null)
             return false;
 
-        // Load dependents so EF cascades them even if SQLite foreign keys are disabled.
         var instances = await db.Deployments.Include(i => i.Lease).Where(i => i.WorkloadId == workloadId).ToListAsync(ct);
         var decisions = await db.PlacementDecisions.Where(d => d.WorkloadId == workloadId).ToListAsync(ct);
 
@@ -66,8 +59,6 @@ public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
 
         return rows.ToDictionary(r => r.WorkloadId, r => r.Count);
     }
-
-    // ---------------- Capacity ----------------
 
     public async Task<IReadOnlyList<NodeCapacitySnapshot>> GetNodeCapacitySnapshotsAsync(DateTimeOffset nowUtc, CancellationToken ct = default)
     {
@@ -107,8 +98,6 @@ public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
                 if (node is null)
                     return await RejectAsync(tx, $"Node '{targetNodeId}' is not registered");
 
-                // Re-check every hard constraint (Online, runtime, capabilities, GPU, CPU, RAM)
-                // against the lease table as it is *now*, inside the lock + transaction.
                 var nodeLeases = await ActiveLeases(now).AsNoTracking()
                     .Where(l => l.NodeId == targetNodeId)
                     .ToListAsync(ct);
@@ -157,8 +146,6 @@ public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
         }
     }
 
-    // ---------------- Instances & leases ----------------
-
     public async Task<DeploymentInstance?> UpdateInstanceStatusAsync(
         string instanceId, DeploymentStatus status, string? message = null,
         string? host = null, int? port = null, int? processId = null, CancellationToken ct = default)
@@ -174,7 +161,6 @@ public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
         if (processId is not null) instance.ProcessId = processId;
         instance.UpdatedAtUtc = DateTimeOffset.UtcNow;
 
-        // Terminal states free their reservation.
         if (status is DeploymentStatus.Stopped or DeploymentStatus.Failed && instance.Lease is { IsActive: true } lease)
             lease.IsActive = false;
 
@@ -240,8 +226,6 @@ public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
     public Task<DeploymentInstance?> GetDeploymentAsync(string instanceId, CancellationToken ct = default) =>
         db.Deployments.AsNoTracking().Include(i => i.Lease).FirstOrDefaultAsync(i => i.InstanceId == instanceId, ct);
 
-    // ---------------- Decisions ----------------
-
     public async Task AddDecisionAsync(PlacementDecision decision, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(decision);
@@ -259,8 +243,6 @@ public sealed class WorkloadRepository(OrbitDbContext db) : IWorkloadRepository
             .ThenBy(d => d.DecisionId)
             .Take(Math.Clamp(limit, 1, MaxDecisionPage))
             .ToListAsync(ct);
-
-    // ---------------- Helpers ----------------
 
     private IQueryable<ResourceLease> ActiveLeases(DateTimeOffset nowUtc) =>
         db.Leases.Where(l => l.IsActive && l.ExpiresAtUtc > nowUtc);

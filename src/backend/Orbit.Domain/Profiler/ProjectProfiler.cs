@@ -15,10 +15,6 @@ public record ProjectScanInput(
     IReadOnlyList<ScannedFile> Files,
     IReadOnlyDictionary<string, string> ManifestContents);
 
-/// <summary>
-/// Pure, deterministic project analysis: turns a file inventory plus manifest text into a computational profile
-/// with per-component optimization factors. No I/O and no load is ever generated.
-/// </summary>
 public static class ProjectProfiler
 {
     public const string Gpu = "gpu_graphics";
@@ -107,7 +103,6 @@ public static class ProjectProfiler
         var aiHeavyKeyword = ai.Hits.Any(AiHeavyKeywords.Contains);
         var hasMlWeights = ai.Files > 0;
 
-        // --- Optimization factors ------------------------------------------------------------------------------
         var scores = new Dictionary<string, double>
         {
             [Gpu] = gpu.Files + gpu.Hits.Count == 0 ? 0 : gpu.Mb * 1.6 + gpu.Files * 3.0 + gpu.Hits.Count * 10.0,
@@ -118,7 +113,6 @@ public static class ProjectProfiler
         };
         var factors = BuildFactors(scores, buckets);
 
-        // --- Derived requirements ------------------------------------------------------------------------------
         var gpuKeywordHits = gpu.Hits.Count;
         var requiresGpu = gpu.Mb > 5.0
             || (gpuKeywordHits > 0 && (gpu.Mb > 0.5 || media.Mb > 50.0))
@@ -241,7 +235,6 @@ public static class ProjectProfiler
                 name, category, impact, severity, Evidence(buckets[category]), fix, Math.Round(impact * reduction, 1)));
         }
 
-        // Rounding can reorder equal impacts; keep the list sorted descending.
         return result.OrderByDescending(f => f.ImpactPercent).ToList();
     }
 
@@ -296,7 +289,6 @@ public static class ProjectProfiler
         {
             var name = Path.GetFileName(path);
             sb.Append(' ').Append(content.ToLowerInvariant()).Append('\n');
-            // Names and SDK markers that carry stack information without containing the keyword verbatim.
             if (name.Equals("Dockerfile", StringComparison.OrdinalIgnoreCase)) sb.Append(" docker \n");
             if (name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) &&
                 content.Contains("Sdk.Web", StringComparison.OrdinalIgnoreCase)) sb.Append(" aspnetcore \n");

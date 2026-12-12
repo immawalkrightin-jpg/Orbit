@@ -1,8 +1,3 @@
-/**
- * App-wide ORBIT audio: ONE OrbitAudioEngine for every tab.
- *
- * The engine module has no `three` imports, so importing it here keeps `three` code-split inside DigitalTwinPage.
- */
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
@@ -20,7 +15,6 @@ export interface OrbitAudioController {
   override: GlobalAudioMode | 'auto';
   effectiveMode: GlobalAudioMode;
   toggleEnabled: () => Promise<void>;
-  /** Call synchronously from a real user gesture (e.g. login submit): unmutes and starts audio. */
   armOnEntry: () => Promise<void>;
   setVolume: (v: number) => void;
   setOverride: (mode: GlobalAudioMode | 'auto') => string;
@@ -43,7 +37,6 @@ const MODE_LABEL: Record<GlobalAudioMode, string> = {
   'ai-chat': 'AI Chat',
 };
 
-/** If progress frames stop arriving mid-run (dropped socket), the LOADOUT theme releases after this long. */
 const LOADOUT_STALE_MS = 6000;
 
 const AUTO_ARM_EVENTS = ['pointerdown', 'keydown', 'click'] as const;
@@ -52,7 +45,6 @@ const OrbitAudioContext = createContext<OrbitAudioController | null>(null);
 
 export function OrbitAudioProvider({ cluster, autoArmEnabled = true, children }: {
   cluster: OrbitCluster;
-  /** When false (intro/login screen), stray clicks and keys do not arm audio. */
   autoArmEnabled?: boolean;
   children: ReactNode;
 }) {
@@ -65,7 +57,6 @@ export function OrbitAudioProvider({ cluster, autoArmEnabled = true, children }:
   const [aiChatActive, setAiChatActive] = useState(false);
   const [loadoutActive, setLoadoutActive] = useState(false);
 
-  // Mirrors for the long-lived auto-arm listener, so it never needs re-attaching.
   const enabledRef = useRef(false);
   const mutedRef = useRef(false);
   const armingRef = useRef(false);
@@ -80,7 +71,6 @@ export function OrbitAudioProvider({ cluster, autoArmEnabled = true, children }:
         : simActive || loadoutActive ? 'simulation'
           : 'shallows';
 
-  // One engine per mount. Declared first so every effect below sees it.
   useEffect(() => {
     const engine = new OrbitAudioEngine();
     engineRef.current = engine;
@@ -93,7 +83,6 @@ export function OrbitAudioProvider({ cluster, autoArmEnabled = true, children }:
   useEffect(() => { engineRef.current?.setTheme(effectiveMode); }, [effectiveMode]);
   useEffect(() => { engineRef.current?.setVolume(volume); }, [volume]);
 
-  // Any running LOADOUT experiment switches the whole app to the simulation theme.
   const { subscribeExperimentProgress } = cluster;
   useEffect(() => {
     let staleTimer: number | undefined;
@@ -110,19 +99,16 @@ export function OrbitAudioProvider({ cluster, autoArmEnabled = true, children }:
     };
   }, [subscribeExperimentProgress]);
 
-  // Auto-arm: unlock Web Audio on the first real gesture anywhere, unless the user muted on purpose.
   useEffect(() => {
     const detach = () => AUTO_ARM_EVENTS.forEach((type) => window.removeEventListener(type, onGesture, true));
     function onGesture(event: Event) {
       if (enabledRef.current) { detach(); return; }
       if (!autoArmRef.current) return;
       if (mutedRef.current) return;
-      // The sound controls own their own clicks; arming first would make "Sound: On" read as a mute click.
       if (event.target instanceof Element && event.target.closest('[data-audio-control]')) return;
       const engine = engineRef.current;
       if (!engine || armingRef.current) return;
       armingRef.current = true;
-      // Called synchronously inside the gesture so the AudioContext may resume.
       void engine.setEnabled(true).then((ok) => {
         armingRef.current = false;
         if (ok && !mutedRef.current) {
@@ -155,7 +141,6 @@ export function OrbitAudioProvider({ cluster, autoArmEnabled = true, children }:
   const armOnEntry = useCallback(async () => {
     mutedRef.current = false;
     setUserMuted(false);
-    // setEnabled is invoked synchronously here so it stays inside the caller's user gesture.
     const ok = await engineRef.current?.setEnabled(true);
     setEnabled(Boolean(ok));
   }, []);

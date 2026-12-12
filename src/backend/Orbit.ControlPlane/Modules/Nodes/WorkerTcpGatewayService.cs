@@ -79,7 +79,6 @@ public class WorkerTcpGatewayService(
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Normal shutdown.
         }
         catch (Exception ex)
         {
@@ -113,7 +112,6 @@ public class WorkerTcpGatewayService(
         }
         catch (OperationCanceledException)
         {
-            // Handshake timeout, replaced connection, or shutdown.
         }
         catch (ProtocolFramingException ex)
         {
@@ -184,7 +182,6 @@ public class WorkerTcpGatewayService(
 
             connection.NodeId = reg.NodeId;
             var stale = _connections.GetValueOrDefault(reg.NodeId);
-            // Store before closing, so the stale handler's cleanup sees it was replaced.
             _connections[reg.NodeId] = connection;
             stale?.Close();
 
@@ -240,7 +237,6 @@ public class WorkerTcpGatewayService(
         }
         catch (OperationCanceledException)
         {
-            // Connection closing.
         }
         catch (Exception ex)
         {
@@ -288,7 +284,7 @@ public class WorkerTcpGatewayService(
             }
             case MessageType.Heartbeat:
             {
-                frame.GetPayload<HeartbeatPayload>(); // Rejects malformed payloads.
+                frame.GetPayload<HeartbeatPayload>();
 
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var repo = scope.ServiceProvider.GetRequiredService<INodeRepository>();
@@ -352,7 +348,6 @@ public class WorkerTcpGatewayService(
         }
     }
 
-    // Optional dependency: Stage 1 tests don't register IWorkloadRepository.
     private async Task RenewLeasesAsync(AsyncServiceScope scope, string nodeId, CancellationToken ct)
     {
         var workloadRepo = scope.ServiceProvider.GetService<IWorkloadRepository>();
@@ -372,7 +367,6 @@ public class WorkerTcpGatewayService(
         var current = await workloadRepo.GetDeploymentAsync(instanceId, ct);
         if (current is null || current.NodeId != connection.NodeId)
         {
-            // Also rejects a worker reporting on another node's instance.
             await connection.SendAsync(MessageType.Error,
                 new ErrorPayload("UNKNOWN_INSTANCE", $"Instance '{instanceId}' is not assigned to this node."),
                 frame.CorrelationId);
@@ -426,7 +420,6 @@ public class WorkerTcpGatewayService(
     {
         if (connection.NodeId is not { } nodeId) return;
 
-        // Removes the entry only if it is still this instance, not a newer reconnect.
         var wasCurrent = _connections.TryRemove(new KeyValuePair<string, WorkerConnection>(nodeId, connection));
         if (!wasCurrent || !connection.Registered || stoppingToken.IsCancellationRequested) return;
 
@@ -478,7 +471,6 @@ public class WorkerTcpGatewayService(
             }
         }
 
-        // Safe to call more than once, and from another connection's handler.
         public void Close()
         {
             try { cts.Cancel(); }

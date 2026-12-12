@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Orbit.Domain.Experiments;
 
-/// <summary>Serializes experiment samples into an ML-ready CSV (invariant culture, RFC 4180 escaping).</summary>
 public static class ExperimentCsvFormatter
 {
     public const string Header =

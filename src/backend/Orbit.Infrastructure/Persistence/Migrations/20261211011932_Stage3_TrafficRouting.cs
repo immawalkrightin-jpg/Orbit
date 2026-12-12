@@ -4,10 +4,8 @@
 
 namespace Orbit.Infrastructure.Persistence.Migrations
 {
-    /// <inheritdoc />
     public partial class Stage3_TrafficRouting : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -30,7 +28,6 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                 });
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

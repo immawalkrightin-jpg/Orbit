@@ -106,7 +106,6 @@ function EscalationChart({ baseline, optimized, optimizedLabel }: {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ReturnType<typeof echarts.init> | null>(null);
 
-  // Created and disposed per mount, so StrictMode's double-invoke is safe.
   useEffect(() => {
     const el = host.current;
     if (!el) return undefined;
@@ -152,7 +151,6 @@ export function ProjectProfilerPanel({ onRegisterWorkload }: Props) {
   const [registering, setRegistering] = useState(false);
   const [registerResult, setRegisterResult] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Latest-request-wins guards so a slow older response never overwrites a newer one.
   const analyzeSeq = useRef(0);
   const simulateSeq = useRef(0);
 

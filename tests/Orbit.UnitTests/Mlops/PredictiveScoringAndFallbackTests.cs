@@ -16,7 +16,6 @@ namespace Orbit.UnitTests.Mlops;
 
 public class PredictiveScoringAndFallbackTests
 {
-    // ------------------------------------------------------------------ fixtures
 
     private static WorkerNode MakeNode(
         string id, NodeStatus status, double cpuPercent, double rttMs, bool gpu = false) =>
@@ -99,8 +98,6 @@ public class PredictiveScoringAndFallbackTests
             NullLogger<MlInferenceClient>.Instance,
             new HttpClient(handler));
 
-    // ------------------------------------------------------------------ tests
-
     [Fact]
     public void PredictiveStrategy_UsesMlPredictions_AndRespectsHardConstraints()
     {
@@ -128,7 +125,6 @@ public class PredictiveScoringAndFallbackTests
         Assert.Equal(0.0, chosen.Breakdown["fallbackToResourceAware"]);
         Assert.Equal(18.0, chosen.Breakdown["predictedLatencyMs"]);
 
-        // The ML score alone would love the offline node (1 ms), so rejection must come from the hard filter.
         var offlineScore = strategy.Score(spec, offline);
         Assert.True(offlineScore.Score > chosen.Score);
         Assert.NotEqual("worker-offline", outcome.SelectedNodeId);
@@ -157,7 +153,6 @@ public class PredictiveScoringAndFallbackTests
         {
             var client = MakeClient(handler);
 
-            // The client itself must give up quickly (100 ms budget, 800 ms server delay) and report "no prediction".
             var stopwatch = Stopwatch.StartNew();
             var direct = client.TryPredictLatencyMs(spec, idle);
             stopwatch.Stop();

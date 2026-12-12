@@ -36,7 +36,6 @@ public class WorkerClient(
         {
             while (!ct.IsCancellationRequested)
             {
-                // Runs from the RegisterAck, so slow failed handshakes never count as a stable session.
                 var session = new Stopwatch();
                 try
                 {
@@ -79,7 +78,6 @@ public class WorkerClient(
         }
         finally
         {
-            // Ctrl+C must not leave orphan workload processes behind.
             await Runner.StopAllAsync(CancellationToken.None);
         }
 
@@ -103,7 +101,7 @@ public class WorkerClient(
         _log($"Registered with {options.Host}:{options.Port}: {ack.Message}");
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var token = linked.Token; // The source is disposed before late callbacks may run.
+        var token = linked.Token;
         var commands = new ConcurrentDictionary<Task, byte>();
 
         Action<WorkloadExitedEvent> onExit = ev => Track(commands, ReportExitAsync(stream, writeLock, ev, token));
@@ -121,7 +119,6 @@ public class WorkerClient(
             }
             catch (Exception)
             {
-                // Both tasks are now finished; only the one that ended the session matters.
             }
             try
             {
@@ -129,7 +126,6 @@ public class WorkerClient(
             }
             catch (Exception)
             {
-                // Command handlers report their own failures.
             }
             await first;
         }
@@ -186,7 +182,6 @@ public class WorkerClient(
                         new PongPayload(options.Profile.NodeId, ping.Nonce, ping.SentUnixMs), ct, frame.CorrelationId);
                     break;
                 case MessageType.DeployWorkload:
-                    // Off the receive loop, so health probing never delays Ping/Pong.
                     var deploy = frame.GetPayload<DeployWorkloadPayload>();
                     Track(commands, HandleDeployAsync(stream, writeLock, deploy, frame.CorrelationId, ct));
                     break;
@@ -278,7 +273,6 @@ public class WorkerClient(
         _ = task.ContinueWith(t => commands.TryRemove(t, out _), TaskScheduler.Default);
     }
 
-    // For background replies: a dropped connection is not an error worth surfacing.
     private async Task TrySendAsync<T>(
         Stream stream, SemaphoreSlim writeLock, MessageType type, T payload,
         CancellationToken ct, string? correlationId = null)

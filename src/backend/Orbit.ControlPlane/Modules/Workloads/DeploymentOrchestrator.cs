@@ -19,7 +19,6 @@ public class DeploymentOrchestrator(
 {
     private readonly TcpGatewayOptions _options = options.Value;
 
-    /// <summary>Returns null when the workload does not exist.</summary>
     public async Task<DeployWorkloadResponse?> DeployAsync(string workloadId, string? strategyOverride, CancellationToken ct)
     {
         var spec = await repo.GetWorkloadAsync(workloadId, ct);
@@ -49,7 +48,6 @@ public class DeploymentOrchestrator(
         if (!sent)
         {
             const string offline = "Worker is not connected on TCP gateway";
-            // Moving to Failed also releases the lease, so capacity is free immediately.
             var failed = await repo.UpdateInstanceStatusAsync(
                 instance.InstanceId, DeploymentStatus.Failed, offline, null, null, null, ct);
             var failedDto = WorkloadMapper.ToDto(failed ?? instance, spec.Name);
@@ -64,10 +62,6 @@ public class DeploymentOrchestrator(
         return new DeployWorkloadResponse(true, outcome.Summary, decisionDto, startingDto);
     }
 
-    /// <summary>
-    /// Read-only dry run of the scheduler against live capacity and active leases.
-    /// Writes nothing, acquires no leases, sends no worker commands and broadcasts nothing.
-    /// </summary>
     public async Task<(PlacementDecisionDto? Decision, string? Error, int StatusCode)> PreviewPlacementAsync(
         PreviewPlacementRequest req, CancellationToken ct)
     {
@@ -102,7 +96,6 @@ public class DeploymentOrchestrator(
             var minRam = req.MinRamMb ?? 256;
             if (minRam < 32) return (null, "minRamMb must be at least 32.", 400);
 
-            // Ephemeral, in-memory only: never persisted.
             spec = new WorkloadSpec
             {
                 WorkloadId = "preview",
@@ -127,7 +120,6 @@ public class DeploymentOrchestrator(
         return (WorkloadMapper.ToDto(outcome.ToDecision(spec.WorkloadId, now)), null, 200);
     }
 
-    /// <summary>Returns null when the instance does not exist.</summary>
     public async Task<DeploymentInstanceDto?> StopAsync(string instanceId, string reason, CancellationToken ct)
     {
         var instance = await repo.GetDeploymentAsync(instanceId, ct);

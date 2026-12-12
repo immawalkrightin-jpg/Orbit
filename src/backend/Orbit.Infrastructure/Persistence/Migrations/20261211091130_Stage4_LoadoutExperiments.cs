@@ -4,10 +4,8 @@
 
 namespace Orbit.Infrastructure.Persistence.Migrations
 {
-    /// <inheritdoc />
     public partial class Stage4_LoadoutExperiments : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -104,7 +102,6 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                 columns: new[] { "experiment_id", "captured_at_utc" });
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

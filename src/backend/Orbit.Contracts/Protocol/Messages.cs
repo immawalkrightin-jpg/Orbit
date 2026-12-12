@@ -5,10 +5,8 @@ namespace Orbit.Contracts.Protocol;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum MessageType
 {
-    // Stage 1 (do not reorder)
     Register, RegisterAck, Heartbeat, Telemetry, Ping, Pong, Error,
 
-    // Stage 2: workload scheduling
     DeployWorkload, DeployWorkloadAck, StopWorkload, WorkloadStatus
 }
 
@@ -41,7 +39,6 @@ public record PingPayload(string Nonce, long SentUnixMs);
 public record PongPayload(string NodeId, string Nonce, long EchoSentUnixMs);
 public record ErrorPayload(string Code, string Message);
 
-// Stage 2: workload scheduling
 public record DeployWorkloadPayload(string InstanceId, string WorkloadId, string WorkloadName, string Runtime, string Artifact, string? Arguments, string HealthPath, int MinCpuCores, long MinRamMb);
 public record DeployWorkloadAckPayload(string InstanceId, bool Accepted, string Message, string? Host, int? Port, int? ProcessId);
 public record StopWorkloadPayload(string InstanceId, string Reason);

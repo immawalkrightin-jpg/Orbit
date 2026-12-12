@@ -4,10 +4,8 @@
 
 namespace Orbit.Infrastructure.Persistence.Migrations
 {
-    /// <inheritdoc />
     public partial class Stage1_InitialDiscovery : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -124,7 +122,6 @@ namespace Orbit.Infrastructure.Persistence.Migrations
                 descending: new[] { false, true });
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

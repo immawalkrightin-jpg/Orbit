@@ -11,7 +11,6 @@ interface Props {
 const formatScore = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
 const formatTime = (iso: string) => new Date(utcMs(iso)).toLocaleString();
 
-// Eligible nodes first (best score on top), then rejected ones.
 const orderEvaluations = (evaluations: NodeEvaluationDto[]) =>
   [...evaluations].sort((a, b) =>
     Number(b.eligible) - Number(a.eligible)

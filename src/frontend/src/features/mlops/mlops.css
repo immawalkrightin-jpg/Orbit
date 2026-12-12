@@ -1,10 +1,3 @@
-/* ==========================================================================
-   Stage 6 — MLOps & AI Optimization Advisor
-   Flat carbon/graphite engineering console. Tokens come from styles.css.
-   Rules: 4px corners, hairline borders, no glow, no shadows, no capsules.
-   ========================================================================== */
-
-/* ---------- Status bar ---------- */
 .ml-status-bar {
   display: flex;
   flex-wrap: wrap;
@@ -73,7 +66,6 @@
   border-radius: 4px;
 }
 
-/* ---------- Model comparison + feature importance ---------- */
 .ml-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -96,7 +88,6 @@
   height: 260px;
 }
 
-/* ---------- Data table ---------- */
 .ml-table {
   width: 100%;
   border-collapse: collapse;
@@ -151,7 +142,6 @@
   color: var(--good);
 }
 
-/* ---------- AI Optimization Advisor ---------- */
 .ml-advisor {
   display: flex;
   flex-direction: column;
@@ -232,7 +222,6 @@
   cursor: not-allowed;
 }
 
-/* ---------- Conversation feed ---------- */
 .ml-messages {
   display: flex;
   flex-direction: column;
@@ -292,7 +281,6 @@
   color: var(--good);
 }
 
-/* ---------- Optimization cards inside advisor replies ---------- */
 .ml-opt-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -365,7 +353,6 @@
   align-self: flex-start;
 }
 
-/* ---------- Per-node latency strip ---------- */
 .ml-node-preds {
   display: flex;
   flex-wrap: wrap;
@@ -388,7 +375,6 @@
   color: var(--good);
 }
 
-/* ---------- What-if before / after ---------- */
 .ml-whatif-box {
   margin-top: 10px;
   padding: 10px 12px;
@@ -442,7 +428,6 @@
 }
 .ml-whatif-delta.bad { color: var(--bad); }
 
-/* ---------- Chat form ---------- */
 .ml-chat-form {
   display: flex;
   gap: 8px;

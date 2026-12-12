@@ -8,7 +8,6 @@ import type { TelemetrySampleDto } from '../../shared/types';
 
 echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
-// Canvas cannot read CSS variables, so the palette mirrors styles.css.
 const C = {
   text: '#94a3b8',
   grid: '#1e293b',

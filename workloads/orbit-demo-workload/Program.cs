@@ -1,8 +1,5 @@
 using System.Diagnostics;
 
-// Deterministic HTTP workload used to exercise ORBIT scheduling and load tests.
-// Standalone project: intentionally not part of src/backend/Orbit.sln.
-
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
@@ -49,7 +46,6 @@ app.MapGet("/work", async (
     if (memMb > 0)
     {
         buffer = new byte[memMb * 1024 * 1024];
-        // Touch one byte per 4 KiB page so the memory is actually committed.
         for (var i = 0; i < buffer.Length; i += 4096)
         {
             buffer[i] = 1;
@@ -63,7 +59,7 @@ app.MapGet("/work", async (
     }
 
     GC.KeepAlive(buffer);
-    buffer = null; // Release before the delay; GC reclaims it on its own schedule.
+    buffer = null;
 
     if (delayMs > 0)
     {

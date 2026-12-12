@@ -52,7 +52,6 @@ public static class MlopsEndpoints
         });
     }
 
-    /// <summary>Resolves the SQLite file used by the Control Plane to an absolute path for the Python trainer.</summary>
     private static string? ResolveDatabasePath(IConfiguration configuration, IHostEnvironment env)
     {
         var connection = configuration.GetConnectionString("DefaultConnection");

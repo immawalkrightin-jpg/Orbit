@@ -23,7 +23,6 @@ public sealed class TrafficRouterService : IDisposable
 
     private sealed record RouteContext(WorkloadSpec Workload, string Strategy, List<RoutingCandidate> Candidates);
 
-    // Stage 5: lightweight per-instance accumulator drained into TrafficPulseDto events.
     private sealed class PulseBucket(string workloadId, string workloadName, string nodeId, string instanceId)
     {
         public readonly object Gate = new();
@@ -406,7 +405,6 @@ public sealed class TrafficRouterService : IDisposable
             return;
         }
 
-        // Throttled: schedule at most one trailing flush so the last burst of pulses is never lost.
         if (_pendingPulseFlush.TryAdd(workloadId, 0))
             _ = Task.Run(() => TrailingFlushAsync(workloadId));
     }

@@ -6,7 +6,6 @@ using Orbit.Domain.Workloads;
 
 namespace Orbit.Domain.Scheduling;
 
-/// <summary>A node plus the capacity currently held by active, non-expired leases.</summary>
 public sealed record NodeCapacitySnapshot(WorkerNode Node, int ReservedCpuCores, long ReservedRamMb, bool HasActiveExclusiveGpu)
 {
     public int AvailableCpuCores => Math.Max(0, Node.TotalCpuCores - ReservedCpuCores);
@@ -29,7 +28,6 @@ public sealed record SchedulingOutcome(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Builds a persistable audit record of this outcome.</summary>
     public PlacementDecision ToDecision(string workloadId, DateTimeOffset decidedAtUtc) => new()
     {
         DecisionId = $"dec-{Guid.NewGuid():N}",

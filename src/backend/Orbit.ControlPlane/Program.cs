@@ -23,7 +23,6 @@ var connection = builder.Configuration.GetConnectionString("DefaultConnection")
 builder.Services.AddDbContext<OrbitDbContext>(o => o.UseSqlite(connection));
 builder.Services.AddScoped<INodeRepository, NodeRepository>();
 
-// Stage 2: workload scheduling and deployment orchestration
 builder.Services.AddScoped<IWorkloadRepository, WorkloadRepository>();
 builder.Services.AddSingleton<ISchedulingStrategy, FirstFitStrategy>();
 builder.Services.AddSingleton<ISchedulingStrategy, ResourceAwareStrategy>();
@@ -39,14 +38,11 @@ builder.Services.AddScoped<IRoutingPolicyRepository, RoutingPolicyRepository>();
 builder.Services.AddSingleton<TrafficRouterService>();
 builder.Services.AddHostedService<ActiveHealthProberService>();
 
-// Stage 4: LOADOUT experiments (repository, async load generator + endpoints)
 builder.Services.AddScoped<IExperimentRepository, ExperimentRepository>();
 builder.Services.AddSingleton<LoadoutRunnerService>();
 
-// Stage 5.5A-2: project profiler + analytical escalation simulator
 builder.Services.AddSingleton<ProjectSourceScanner>();
 
-// Stage 6B: MLOps integration (Python inference client + predictive scheduling strategy)
 builder.Services.Configure<MlopsOptions>(builder.Configuration.GetSection(MlopsOptions.SectionName));
 builder.Services.AddSingleton<MlInferenceClient>();
 builder.Services.AddSingleton<IMlLatencyPredictor>(sp => sp.GetRequiredService<MlInferenceClient>());
@@ -74,7 +70,6 @@ builder.Services.AddHostedService<HeartbeatReaperService>();
 
 var app = builder.Build();
 
-// SQLite creates the database file, but not its parent folder.
 var dataDirectory = Path.GetDirectoryName(new SqliteConnectionStringBuilder(connection).DataSource);
 if (!string.IsNullOrEmpty(dataDirectory))
     Directory.CreateDirectory(dataDirectory);

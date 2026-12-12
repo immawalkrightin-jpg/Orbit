@@ -1,7 +1,3 @@
-/* Stage 5.5B-2b additions: peer links, preview configurator, inline capability editing.
-   Flat styling: 4px corners, no glow. Safe to merge into twin3d-extras.css. */
-
-/* ---- East-West peer cable badge -------------------------------------------------------- */
 .twin-badge.cable-peer {
   color: var(--tw-amber, #d99226);
   background: rgba(217, 146, 38, 0.12);
@@ -10,7 +6,6 @@
   box-shadow: none;
 }
 
-/* ---- Link Servers toggle + status banner ----------------------------------------------- */
 .twin-btn.twin-link-btn.active {
   color: var(--tw-amber, #d99226);
   border-color: var(--tw-amber, #d99226);
@@ -54,7 +49,6 @@
   min-width: 0;
 }
 
-/* ---- Preview Node configurator popover -------------------------------------------------- */
 .twin-preview-popover {
   position: absolute;
   top: 52px;
@@ -128,7 +122,6 @@
   justify-content: flex-end;
 }
 
-/* ---- Inline capability editing in the server inspector ---------------------------------- */
 .twin-chip .twin-chip-remove {
   margin-left: 6px;
   padding: 0 4px;

@@ -3,15 +3,15 @@ using Orbit.Contracts.Workloads;
 namespace Orbit.Contracts.Profiler;
 
 public record AnalyzeProjectRequest(
-    string SourceType, // "github" | "local" | "preset"
+    string SourceType,
     string Target,
     string? CustomName = null);
 
 public record OptimizationFactorDto(
     string Factor,
-    string Category, // "gpu_graphics" | "ai_ml" | "media_bandwidth" | "memory_data" | "compute_runtime"
+    string Category,
     double ImpactPercent,
-    string Severity, // "Critical" | "High" | "Medium" | "Low"
+    string Severity,
     string Evidence,
     string RecommendedPipelineFix,
     double EstimatedLatencyReductionPercent);
@@ -35,7 +35,7 @@ public record ComputationalProfileDto(
     double PayloadKbPerRequest,
     double RamPerConcurrentUserMb,
     double ScalingExponent,
-    string ScalingClass, // "Linear" | "Superlinear" | "Exponential"
+    string ScalingClass,
     double EstimatedMaxRpsSingleNode,
     List<OptimizationFactorDto> OptimizationFactors,
     CreateWorkloadRequest SuggestedWorkload);
@@ -52,13 +52,13 @@ public record EscalationTierDto(
     double PredictedP95Ms,
     double PredictedP99Ms,
     double PredictedErrorRatePercent,
-    string PrimaryBottleneck, // "None" | "CPU" | "RAM" | "GPU / VRAM" | "Network Payload"
-    string Status); // "Healthy" | "Degraded" | "Saturated"
+    string PrimaryBottleneck,
+    string Status);
 
 public record EscalateSimulationRequest(
     ComputationalProfileDto Profile,
     List<int>? RpsTiers = null,
-    string? OptimizationSimulation = null); // "none" | "compress-3d" | "quantize-model" | "optimize-media" | "add-gpu-node"
+    string? OptimizationSimulation = null);
 
 public record EscalationReportDto(
     string ProjectName,

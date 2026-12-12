@@ -61,7 +61,6 @@ public sealed class LocalProcessWorkloadRunner(
                 RedirectStandardError = true
             }
         };
-        // Always drained, so the child can never block on a full pipe buffer.
         process.OutputDataReceived += (_, e) => { if (e.Data is not null) log?.Invoke($"[{command.InstanceId}] {e.Data}"); };
         process.ErrorDataReceived += (_, e) => { if (e.Data is not null) log?.Invoke($"[{command.InstanceId}] {e.Data}"); };
 
@@ -112,7 +111,6 @@ public sealed class LocalProcessWorkloadRunner(
 
         process.EnableRaisingEvents = true;
         process.Exited += (_, _) => OnExited(command.InstanceId, entry);
-        // Covers a process that died before the handler was attached; OnExited is idempotent.
         if (HasExited(process)) OnExited(command.InstanceId, entry);
 
         log?.Invoke($"Started '{command.WorkloadName}' instance {command.InstanceId} on {LoopbackHost}:{port} (pid {processId}).");
@@ -143,7 +141,6 @@ public sealed class LocalProcessWorkloadRunner(
         }
         catch (InvalidOperationException)
         {
-            // Process already gone or disposed.
         }
         finally
         {
@@ -203,7 +200,6 @@ public sealed class LocalProcessWorkloadRunner(
             }
             catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException)
             {
-                // Not listening yet, or the probe timed out; retry until the deadline.
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(200), ct);
@@ -283,7 +279,6 @@ public sealed class LocalProcessWorkloadRunner(
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
         {
-            // Already exited or not killable; nothing more to do.
         }
     }
 

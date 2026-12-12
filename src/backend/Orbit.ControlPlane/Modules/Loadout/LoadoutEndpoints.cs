@@ -47,7 +47,6 @@ public static class LoadoutEndpoints
         api.MapDelete("/experiments/{experimentId}", async (
             string experimentId, IExperimentRepository repo, LoadoutRunnerService runner, CancellationToken ct) =>
         {
-            // Grab the tracked task first so we can still await it after TryCancel.
             var completion = runner.WaitForCompletionAsync(experimentId);
             if (runner.TryCancel(experimentId))
                 await completion;

@@ -25,7 +25,7 @@ public class WorkerAgentTests
     [Fact]
     public void Backoff_DoublesUpToCapAndResets()
     {
-        var backoff = new ReconnectBackoff(() => 0.5); // Midpoint: no jitter.
+        var backoff = new ReconnectBackoff(() => 0.5);
 
         var delays = Enumerable.Range(0, 6).Select(_ => backoff.NextDelay().TotalSeconds).ToArray();
         Assert.Equal(new double[] { 1, 2, 4, 8, 15, 15 }, delays);
@@ -100,7 +100,7 @@ public class WorkerAgentTests
                         gotTelemetry = true;
                     }
                 }
-            } // Dropping the socket must trigger a reconnect.
+            }
 
             using var second = await listener.AcceptTcpClientAsync(timeout.Token);
             await AcceptRegistrationAsync(second.GetStream(), timeout.Token);
@@ -129,7 +129,6 @@ public class WorkerAgentTests
             MessageType.RegisterAck, new RegisterAckPayload(true, "Registered", 1), frame.CorrelationId), ct);
     }
 
-    // Walks up from the test output folder to the repository root.
     private static WorkerProfile LoadProfile(string name)
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

@@ -1,7 +1,3 @@
-/**
- * Tiny typed in-memory event bus: feature pages emit tutorial actions, the guided tour subscribes
- * to auto-check steps. Never throws — a broken listener must not break the emitting feature.
- */
 export type TutorialActionId =
   | 'clean-slate-ready'
   | 'profiler-local-tab'
@@ -28,12 +24,10 @@ type TutorialActionListener = (action: TutorialActionId) => void;
 const listeners = new Set<TutorialActionListener>();
 
 export function emitTutorialAction(action: TutorialActionId): void {
-  // Snapshot so listeners may unsubscribe while being notified.
   for (const listener of Array.from(listeners)) {
     try {
       listener(action);
     } catch {
-      /* a failing listener never affects the emitter or other listeners */
     }
   }
 }

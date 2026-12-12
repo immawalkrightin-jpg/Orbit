@@ -11,9 +11,6 @@ using Orbit.Domain.Workloads;
 
 namespace Orbit.ControlPlane.Modules.Loadout;
 
-/// <summary>
-/// Singleton async load generator. Every DB / orchestrator operation opens its own DI scope.
-/// </summary>
 public sealed class LoadoutRunnerService : IDisposable
 {
     private const string DefaultRequestPath = "/work?cpuMs=15&memMb=2&delayMs=5";
@@ -202,13 +199,12 @@ public sealed class LoadoutRunnerService : IDisposable
                     : run.TargetRps;
 
                 tokens += effectiveRps * dt;
-                // Avoid unbounded bursts after a stall (e.g. slow flush).
                 tokens = Math.Min(tokens, Math.Max(2.0, effectiveRps));
 
                 while (tokens >= 1)
                 {
                     tokens -= 1;
-                    if (!concurrencyGate.Wait(0)) continue; // saturated: drop this slot
+                    if (!concurrencyGate.Wait(0)) continue;
 
                     var id = Interlocked.Increment(ref requestSeq);
                     var cache = nodeCache;
@@ -272,7 +268,7 @@ public sealed class LoadoutRunnerService : IDisposable
                     await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(5)));
                     requestCts.Cancel();
                 }
-                try { await all; } catch { /* request tasks swallow their own errors */ }
+                try { await all; } catch { }
 
                 await FlushAsync(pendingBatch);
 
@@ -310,8 +306,6 @@ public sealed class LoadoutRunnerService : IDisposable
                 concurrencyGate.Dispose();
             }
         }
-
-        // ---- local helpers -------------------------------------------------
 
         async Task SendOneAsync(IReadOnlyDictionary<string, (double? Cpu, long? Ram, double? Rtt)> cache)
         {

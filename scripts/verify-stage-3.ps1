@@ -257,7 +257,6 @@ function Find-Instance($Instances, [string]$InstanceKey) {
     return $null
 }
 
-# Running with host, port, processId and an active lease (exclusive-GPU workloads).
 function Test-InstanceLive($Instance) {
     if ($null -eq $Instance) {
         $script:LastState = 'no instance yet'
@@ -271,7 +270,6 @@ function Test-InstanceLive($Instance) {
     return ($leaseActive -eq $true)
 }
 
-# Running with a valid processId and port (non-exclusive workloads, no lease requirement).
 function Test-InstanceRunning($Instance) {
     if ($null -eq $Instance) { return $false }
     if ([string]$Instance.status -ne 'Running') { return $false }
@@ -304,7 +302,6 @@ function Get-HeaderValue($Headers, [string]$Name) {
     return [string](@($v) -join ',')
 }
 
-# One request through the Vite /route proxy. Never throws on HTTP errors; a transport failure is status 0.
 function Invoke-Route([string]$Url) {
     $code = 0
     $headers = $null
@@ -564,7 +561,6 @@ try {
 
         $routeUrl = "$ViteUrl/route/$RouteWorkloadName/$RouteQuery"
 
-        # The router may need a moment to see the new instances; warm up until one request succeeds.
         Wait-Until {
             $probe = Invoke-Route $routeUrl
             $script:LastState = "warm-up status=$($probe.Status)"

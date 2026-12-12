@@ -9,7 +9,6 @@ import '../workloads/profiler.css';
 
 const MAX_POINTS = 60;
 
-/** Merge samples, dropping duplicates by timestamp, oldest first, capped at MAX_POINTS. */
 function mergeSamples(a: TelemetrySampleDto[], b: TelemetrySampleDto[]) {
   const byTime = new Map<number, TelemetrySampleDto>();
   for (const s of [...a, ...b]) byTime.set(utcMs(s.capturedAtUtc), s);
@@ -18,7 +17,6 @@ function mergeSamples(a: TelemetrySampleDto[], b: TelemetrySampleDto[]) {
 
 const QUICK_CAPABILITIES = ['gpu.cuda', 'memory.tier', 'video.hw_encode', 'storage.high_throughput'];
 
-/** Live editor: every add / remove / toggle is saved immediately and broadcast to all dashboards. */
 function CapabilityEditor({ nodeId, capabilities }: { nodeId: string; capabilities: CapabilityDto[] }) {
   const [override, setOverride] = useState<CapabilityDto[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -27,7 +25,6 @@ function CapabilityEditor({ nodeId, capabilities }: { nodeId: string; capabiliti
   const [value, setValue] = useState('true');
   const [simulated, setSimulated] = useState(true);
 
-  // Whenever the server-side list changes (SignalR NodeUpdated or a reload), it wins over the local copy.
   useEffect(() => {
     setOverride(null);
   }, [capabilities]);
@@ -153,12 +150,10 @@ export function NodeInspectorDrawer({ nodeId, cluster, onClose }: DrawerProps) {
   const [samples, setSamples] = useState<TelemetrySampleDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  // The parent passes a new onClose every render; keep the latest without re-running effects.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const now = useNow();
 
-  // Live samples, subscribed before the REST load so nothing arriving mid-fetch is lost.
   useEffect(
     () => subscribeTelemetry((sample) => {
       if (sample.nodeId === nodeId) setSamples((prev) => mergeSamples(prev, [sample]));
@@ -166,7 +161,6 @@ export function NodeInspectorDrawer({ nodeId, cluster, onClose }: DrawerProps) {
     [nodeId, subscribeTelemetry],
   );
 
-  // Reload on open and after every hub resync (e.g. Control Plane restart).
   useEffect(() => {
     let cancelled = false;
     setError(null);

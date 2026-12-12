@@ -598,8 +598,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
   const isSimulationActive = dataFlowActive || loadoutRunning;
   const effectiveAudioMode: TwinAudioMode = audio.effectiveMode;
 
-  // ---- Global audio (engine, theme and volume live in the app-level topbar) -----------------
-
   useEffect(() => {
     audioRef.current = audio;
   }, [audio]);
@@ -620,7 +618,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     peerLinksRef.current = peerLinks;
   }, [peerLinks]);
 
-  // The tutorial's Clean Teardown resets the whole 3D arena through this window event.
   useEffect(() => {
     const onClear = () => {
       setPreviewSeeds([]);
@@ -632,8 +629,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     window.addEventListener('orbit:tutorial-clear-previews', onClear);
     return () => window.removeEventListener('orbit:tutorial-clear-previews', onClear);
   }, []);
-
-  // ---- Server <-> Server link mode ---------------------------------------------------------
 
   const handleLinkPick = useCallback((nodeId: string) => {
     const source = linkSourceRef.current;
@@ -679,8 +674,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
       mountedRef.current = false;
     };
   }, []);
-
-  // ---- Data: REST snapshots + live subscriptions -------------------------------------------
 
   const refreshData = useCallback(async () => {
     const [deploymentList, workloadList, stats] = await Promise.allSettled([
@@ -743,8 +736,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
       }),
     [subscribeExperimentProgress],
   );
-
-  // ---- Scene + cable system ----------------------------------------------------------------
 
   useEffect(() => {
     const container = containerRef.current;
@@ -838,7 +829,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     [nodes, latestSampleByNode, instancesByNode, capOverrides],
   );
 
-  // Drop a local capability override once the cluster snapshot has caught up with it.
   useEffect(() => {
     setCapOverrides((previous) => {
       const ids = Object.keys(previous);
@@ -910,7 +900,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     }
   }, [twinNodes, selectedId, hoveredId, selectedCable, hoveredCable]);
 
-  // Peer links to removed preview nodes are dropped; real nodes keep their links across reconnects.
   useEffect(() => {
     const exists = (nodeId: string) => twinNodes.some((node) => node.nodeId === nodeId);
     const alive = (nodeId: string) => !nodeId.startsWith('preview-') || exists(nodeId);
@@ -924,8 +913,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     }
   }, [twinNodes]);
 
-  // ---- Data flow simulation ----------------------------------------------------------------
-
   const flowWorkload = workloads.find((workload) => workload.workloadId === flowWorkloadId) ?? null;
   const flowTargetName = flowWorkload && flowWorkload.activeInstances > 0 ? flowWorkload.name : null;
 
@@ -933,7 +920,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     if (!dataFlowActive) return undefined;
 
     if (flowTargetName) {
-      // Real routed traffic: the Control Plane's TrafficPulse events drive the glowing packets.
       let inFlight = 0;
       const interval = window.setInterval(() => {
         if (inFlight >= FLOW_MAX_IN_FLIGHT) return;
@@ -947,7 +933,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
       return () => window.clearInterval(interval);
     }
 
-    // Visual demo mode: synthetic bursts across every online node.
     const interval = window.setInterval(() => {
       const cables = cablesRef.current;
       if (!cables) return;
@@ -958,8 +943,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     return () => window.clearInterval(interval);
   }, [dataFlowActive, flowTargetName, flowRps]);
 
-  // East-West peer traffic: glowing packets on every peer cable whose endpoints are both online,
-  // alongside either flow mode (real routed requests or visual demo bursts).
   useEffect(() => {
     if (!dataFlowActive) return undefined;
     const interval = window.setInterval(() => {
@@ -1000,8 +983,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     setDataFlowActive(false);
     return dataFlowActive ? 'Data flow stopped.' : 'Data flow was already off.';
   }, [dataFlowActive]);
-
-  // ---- What-if dry-run placement -----------------------------------------------------------
 
   const clearWhatIf = useCallback(() => {
     whatIfSeq.current += 1;
@@ -1067,8 +1048,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     const target = value.startsWith('preset:') ? value.slice(7) : value.startsWith('wl:') ? value.slice(3) : value;
     runWhatIf(target).catch(() => undefined);
   };
-
-  // ---- Previews, audio, terminal -----------------------------------------------------------
 
   const createPreview = useCallback((config: CustomPreviewConfig): string => {
     if (previewSeeds.length >= MAX_PREVIEWS) return `Cannot add preview: limit of ${MAX_PREVIEWS} reached.`;
@@ -1169,8 +1148,6 @@ export default function DigitalTwinPage({ cluster }: { cluster: OrbitCluster }) 
     setSelectedCable(null);
     setSelectedId(nodeId);
   }, []);
-
-  // ---- Hover card positioning --------------------------------------------------------------
 
   const positionHoverCard = useCallback(() => {
     const card = hoverCardRef.current;

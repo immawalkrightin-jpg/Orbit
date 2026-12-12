@@ -136,7 +136,6 @@ export function useOrbitCluster() {
       setConnectionState('Connected');
       void sync();
     });
-    // Automatic reconnect gives up after a few attempts; keep trying from scratch.
     connection.onclose(() => {
       if (disposed) return;
       setConnectionState('Disconnected');
@@ -176,7 +175,6 @@ export function useOrbitCluster() {
       disposed = true;
       window.clearTimeout(retry);
       window.clearInterval(pollTimer);
-      // Stop only after start settles, which avoids the StrictMode abort race.
       void starting.then(() => connection.stop()).catch(() => undefined);
     };
   }, []);

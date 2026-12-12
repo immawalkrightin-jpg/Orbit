@@ -1,7 +1,3 @@
-/* ======================================================================
-   Stage 3: Traffic routing (imported by RoutingPage; uses tokens from styles.css)
-   ====================================================================== */
-
 .badge.warn { color: var(--warn); }
 
 .policy-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; }

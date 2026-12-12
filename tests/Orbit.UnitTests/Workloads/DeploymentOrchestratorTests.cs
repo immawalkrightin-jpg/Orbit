@@ -87,7 +87,6 @@ public class DeploymentOrchestratorTests : IAsyncLifetime
     [Fact]
     public async Task Deploy_WhenWorkerNotConnected_FailsInstance_AndReleasesLease()
     {
-        // The node exactly fits the workload, so a second deploy only succeeds if the lease was released.
         await AddNodeAsync(cpu: 2, ramMb: 4096);
         var spec = await AddWorkloadAsync(minCpu: 2, minRamMb: 1024);
         _dispatcher.Connected = false;

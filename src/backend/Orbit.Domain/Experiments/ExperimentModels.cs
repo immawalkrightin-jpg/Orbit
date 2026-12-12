@@ -34,7 +34,6 @@ public class ExperimentRun
     public DateTimeOffset StartedAtUtc { get; set; }
     public DateTimeOffset? CompletedAtUtc { get; set; }
 
-    // Persisted summary columns (computed on finish).
     public long TotalRequests { get; set; }
     public long SucceededRequests { get; set; }
     public long FailedRequests { get; set; }
@@ -48,7 +47,6 @@ public class ExperimentRun
     public string NodeBreakdownJson { get; set; } = "[]";
 }
 
-/// <summary>ML-ready labeled feature row (Stage 6 training data).</summary>
 public class ExperimentSample
 {
     public long Id { get; set; }
@@ -65,15 +63,12 @@ public class ExperimentSample
     public int TargetRps { get; set; }
     public int Concurrency { get; set; }
 
-    /// <summary>Total client-observed latency.</summary>
     public double LatencyMs { get; set; }
 
-    /// <summary>From the X-Orbit-Upstream-Ms response header.</summary>
     public double? UpstreamMs { get; set; }
 
     public int HttpStatusCode { get; set; }
 
-    /// <summary>From the X-Orbit-Retries response header.</summary>
     public int Retries { get; set; }
 
     public bool Succeeded { get; set; }

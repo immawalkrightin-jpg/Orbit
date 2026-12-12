@@ -15,7 +15,6 @@ public sealed record ComputedExperimentMetrics(
     double? NodeImbalanceStdDev,
     List<NodeShare> NodeBreakdown);
 
-/// <summary>Pure, side-effect-free aggregation of raw experiment samples.</summary>
 public static class ExperimentMetricsCalculator
 {
     public static ComputedExperimentMetrics Compute(IReadOnlyList<ExperimentSample> samples, double elapsedSeconds)
@@ -67,7 +66,6 @@ public static class ExperimentMetricsCalculator
             breakdown);
     }
 
-    // Nearest-rank percentile over an ascending-sorted array.
     private static double NearestRank(double[] sortedAscending, int percentile)
     {
         var n = sortedAscending.Length;

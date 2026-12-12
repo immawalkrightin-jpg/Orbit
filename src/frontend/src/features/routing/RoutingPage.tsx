@@ -47,7 +47,6 @@ export function RoutingPage({ cluster }: { cluster: OrbitCluster }) {
   useEffect(() => subscribeRouting((snapshot) =>
     setSnapshots((prev) => ({ ...prev, [snapshot.workloadId]: snapshot }))), [subscribeRouting]);
 
-  // Instances starting/stopping: debounce a re-fetch so new instances show up immediately.
   useEffect(() => {
     const off = subscribeDeployments(() => {
       window.clearTimeout(refreshTimer.current);

@@ -1,10 +1,3 @@
-# Stage 1 (v0.1-discovery) verification gate.
-# Builds and tests everything, starts the full stack, checks discovery, failover,
-# reconnect, the Vite proxy and the demo workload, then stops everything it started.
-# Compatible with Windows PowerShell 5.1.
-#
-# Usage: powershell -ExecutionPolicy Bypass -File scripts/verify-stage-1.ps1
-
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -18,8 +11,6 @@ $script:Spawned = New-Object System.Collections.ArrayList
 $script:LastState = ''
 $script:Dropped = $null
 $script:Exe = @{}
-
-# ---------------------------------------------------------------- helpers
 
 function Resolve-BuildExe([string]$ProjectDir, [string]$ExeName) {
     $expected = Join-Path $ProjectDir "bin\Debug\net8.0\$ExeName"
@@ -108,7 +99,6 @@ function Get-Json([string]$Url) {
     return (Get-Text $Url | ConvertFrom-Json)
 }
 
-# Unwraps { items: [...] } style envelopes; returns plain arrays unchanged.
 function Get-Items($Data) {
     if ($null -eq $Data) { return @() }
     if ($Data -isnot [array]) {
@@ -144,9 +134,6 @@ function Test-SimFlag($Obj) {
     return ($null -ne $Obj -and $Obj.PSObject.Properties['isSimulated'] -and $Obj.isSimulated -eq $true)
 }
 
-# Looks anywhere in a node for a simulated gpu.cuda capability. Accepts
-# { "gpu.cuda": { isSimulated } }, { gpu: { cuda: { isSimulated } } } or
-# { name/key/id: "gpu.cuda", isSimulated } shapes.
 function Test-SimulatedCuda($Obj, [int]$Depth = 0) {
     if ($null -eq $Obj -or $Depth -gt 8) { return $false }
     if ($Obj -is [string] -or $Obj.GetType().IsValueType) { return $false }
@@ -197,8 +184,6 @@ function Invoke-Step([string]$Name, [scriptblock]$Body) {
 function Assert([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
 }
-
-# ---------------------------------------------------------------- steps
 
 $failed = $false
 try {

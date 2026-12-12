@@ -1,8 +1,3 @@
-# Starts the full ORBIT dev stack: Control Plane, 3 worker agents, Vite.
-# Compatible with Windows PowerShell 5.1.
-#
-# Usage: powershell -ExecutionPolicy Bypass -File scripts/dev-up.ps1
-
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -50,7 +45,6 @@ function Stop-Tracked($Entry) {
     try {
         $p = $Entry.Process
         if ($null -ne $p -and -not $p.HasExited) {
-            # /T kills the child tree (Vite spawns esbuild).
             & taskkill.exe /PID $p.Id /T /F *> $null
             Write-Host ("  stopped {0} (PID {1})" -f $Entry.Name, $p.Id)
         }
@@ -127,7 +121,6 @@ try {
 
     Write-Host 'Starting processes ...'
 
-    # Set env only for the Control Plane child, then restore.
     $prevUrls = $env:ASPNETCORE_URLS
     $prevEnv = $env:ASPNETCORE_ENVIRONMENT
     $env:ASPNETCORE_URLS = $ControlPlaneUrl

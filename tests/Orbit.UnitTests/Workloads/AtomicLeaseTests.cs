@@ -6,10 +6,6 @@ using Xunit;
 
 namespace Orbit.UnitTests.Workloads;
 
-/// <summary>
-/// Exercises WorkloadRepository against a real SQLite file with independent DbContexts,
-/// mirroring concurrent scoped requests in the Control Plane.
-/// </summary>
 public sealed class AtomicLeaseTests : IAsyncLifetime
 {
     private const string GpuNodeId = "worker-b-gpu";
@@ -71,7 +67,7 @@ public sealed class AtomicLeaseTests : IAsyncLifetime
         foreach (var path in new[] { _dbPath, _dbPath + "-wal", _dbPath + "-shm" })
         {
             try { if (File.Exists(path)) File.Delete(path); }
-            catch (IOException) { /* best effort temp cleanup */ }
+            catch (IOException) { }
         }
         return Task.CompletedTask;
     }
@@ -99,7 +95,6 @@ public sealed class AtomicLeaseTests : IAsyncLifetime
         Assert.Equal(1, await CountActiveLeasesAsync());
         Assert.Equal(1, await CountInstancesAsync());
 
-        // Release, then the GPU is free again.
         await using (var db = NewContext())
             Assert.True(await new WorkloadRepository(db).ReleaseLeaseForInstanceAsync(winner.Instance.InstanceId));
         Assert.Equal(0, await CountActiveLeasesAsync());
@@ -113,7 +108,6 @@ public sealed class AtomicLeaseTests : IAsyncLifetime
     [Fact]
     public async Task ConcurrentCpuLeases_SecondSeesReservedCapacity()
     {
-        // 4 cores, each request needs 3: only one fits.
         var results = await Task.WhenAll(
             Task.Run(() => AcquireAsync(_cpuHeavyWorkload)),
             Task.Run(() => AcquireAsync(_cpuHeavyWorkload)));
@@ -138,8 +132,6 @@ public sealed class AtomicLeaseTests : IAsyncLifetime
         Assert.Equal(0, await CountActiveLeasesAsync());
         Assert.True((await AcquireAsync(_gpuWorkload)).Succeeded);
     }
-
-    // ---------------- Helpers ----------------
 
     private OrbitDbContext NewContext() => new(
         new DbContextOptionsBuilder<OrbitDbContext>()

@@ -42,7 +42,6 @@ public class WorkloadRunnerTests
             await TcpFrameCodec.WriteAsync(stream,
                 ProtocolEnvelope.Create(MessageType.RegisterAck, new RegisterAckPayload(true, "ok", 1)), ct);
 
-            // Deploy -> Ack, then telemetry reports the live workload.
             var deploy = new DeployWorkloadPayload("inst-1", "wl-1", "demo", "process", "orbit-demo-workload",
                 null, "/health", 1, 64);
             await TcpFrameCodec.WriteAsync(stream, ProtocolEnvelope.Create(MessageType.DeployWorkload, deploy, "corr-1"), ct);
@@ -58,7 +57,6 @@ public class WorkloadRunnerTests
             await ReadUntilAsync(stream,
                 f => f.Type == MessageType.Telemetry && f.GetPayload<TelemetryPayload>().ActiveWorkloads == 1, ct);
 
-            // Stop -> Stopped status, then telemetry drops back to zero.
             await TcpFrameCodec.WriteAsync(stream,
                 ProtocolEnvelope.Create(MessageType.StopWorkload, new StopWorkloadPayload("inst-1", "test"), "corr-2"), ct);
 
@@ -71,7 +69,6 @@ public class WorkloadRunnerTests
             await ReadUntilAsync(stream,
                 f => f.Type == MessageType.Telemetry && f.GetPayload<TelemetryPayload>().ActiveWorkloads == 0, ct);
 
-            // Unexpected exit -> Failed status.
             runner.RaiseUnexpectedExit(new WorkloadExitedEvent("inst-2", 137, "Process exited unexpectedly with code 137"));
 
             var failedFrame = await ReadUntilAsync(stream, f => f.Type == MessageType.WorkloadStatus, ct);

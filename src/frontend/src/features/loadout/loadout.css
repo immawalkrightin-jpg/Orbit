@@ -1,5 +1,3 @@
-/* Loadout page — builder, live progress, history, comparison */
-
 .lo-grid { display: grid; gap: 16px; }
 .lo-top { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) {
@@ -15,7 +13,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- Builder ---------- */
 .lo-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .lo-preset {
   background: var(--surface-2);
@@ -57,7 +54,6 @@
 .lo-fault input[type="checkbox"] { accent-color: var(--warn); }
 .lo-actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
 
-/* ---------- Active experiment ---------- */
 .lo-active { display: grid; gap: 12px; align-content: start; }
 .lo-active-card {
   border: 1px solid var(--border-strong);
@@ -81,7 +77,6 @@
 .lo-stat b { font-family: var(--mono); font-size: 15px; }
 .lo-stat.bad b { color: var(--bad); }
 
-/* ---------- History ---------- */
 .lo-table-wrap { overflow-x: auto; }
 .lo-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .lo-table th {
@@ -103,7 +98,6 @@
 .lo-fault-badge { color: var(--warn); border-color: var(--warn); }
 .lo-hint { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
 
-/* ---------- Comparison ---------- */
 .lo-compare { display: grid; gap: 16px; }
 .lo-charts { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1000px) { .lo-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -6,10 +6,6 @@ using Orbit.Contracts.Profiler;
 
 namespace Orbit.ControlPlane.Modules.Mlops;
 
-/// <summary>
-/// Deterministic, heuristic advisor used when the Python MLOps service is offline or too slow.
-/// Same response shape as the ML-backed advisor so the UI does not need to care which one answered.
-/// </summary>
 public static class AnalyticalAdvisorFallback
 {
     public const string SourceName = "analytical-fallback";
@@ -32,13 +28,11 @@ public static class AnalyticalAdvisorFallback
         var online = nodes.Where(n => IsStatus(n, "Online")).ToList();
         var unhealthy = nodes.Where(n => IsStatus(n, "Degraded") || IsStatus(n, "Offline")).ToList();
 
-        // ---- per-node heuristic latency estimates (fastest first)
         var nodePredictions = online
             .Select(n => new AdvisorNodePredictionDto(n.NodeId, Math.Round(EstimateLatencyMs(n), 1)))
             .OrderBy(p => p.PredictedLatencyMs)
             .ToList();
 
-        // ---- project-side optimizations from the computational profile
         var factors = profile?.OptimizationFactors ?? new List<OptimizationFactorDto>();
         var projectOptimizations = factors
             .OrderByDescending(f => Convert.ToDouble(f.ImpactPercent))
@@ -52,7 +46,6 @@ public static class AnalyticalAdvisorFallback
 
         var suggestedWhatIf = projectOptimizations.FirstOrDefault(p => p.WhatIfKey is not null)?.WhatIfKey;
 
-        // ---- infrastructure-side optimizations
         var infra = new List<AdvisorOptimizationItemDto>();
 
         if (unhealthy.Count > 0)
@@ -138,7 +131,6 @@ public static class AnalyticalAdvisorFallback
             "Start src/ml/app.py on port 8100 to replace these heuristic estimates with trained-model predictions.",
             null));
 
-        // ---- narrative
         var predictedGain = CombinedGainPercent(factors);
         var gainSummary = projectOptimizations.Count == 0
             ? "No quantified project-side gain: the profile contains no optimization factors (heuristic estimate, ML service offline)."
@@ -185,8 +177,6 @@ public static class AnalyticalAdvisorFallback
             infra);
     }
 
-    // ------------------------------------------------------------------ helpers
-
     private static bool IsStatus(NodeSummaryDto n, string status) =>
         string.Equals(n.Status, status, StringComparison.OrdinalIgnoreCase);
 
@@ -221,7 +211,6 @@ public static class AnalyticalAdvisorFallback
         return values.Count == 0 ? null : values.Average();
     }
 
-    /// <summary>Compounds the top three reductions: 1 - prod(1 - r_i).</summary>
     private static double CombinedGainPercent(IEnumerable<OptimizationFactorDto> factors)
     {
         var remaining = 1.0;

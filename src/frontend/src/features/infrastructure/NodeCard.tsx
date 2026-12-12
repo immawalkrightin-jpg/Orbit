@@ -29,7 +29,6 @@ export function formatAgo(sinceMs: number, now: number) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-/** Most recent of the node's lastSeenUtc and its newest live sample. */
 export function lastSeenMs(node: NodeSummaryDto, sample?: TelemetrySampleDto) {
   const seen = utcMs(node.lastSeenUtc);
   const sampled = sample ? utcMs(sample.capturedAtUtc) : NaN;

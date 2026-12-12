@@ -19,10 +19,6 @@ public sealed class MlopsOptions
     public int AdvisorTimeoutMs { get; set; } = 3000;
 }
 
-/// <summary>
-/// Synchronous latency prediction used by the scheduler. Returns null when no prediction
-/// is available (service offline, timeout, malformed response) so callers can fall back.
-/// </summary>
 public interface IMlLatencyPredictor
 {
     double? TryPredictLatencyMs(WorkloadSpec spec, NodeCapacitySnapshot candidate);
@@ -47,14 +43,11 @@ public sealed class MlInferenceClient : IMlLatencyPredictor
     {
         _options = options.Value;
         _logger = logger;
-        // No short HttpClient.Timeout: each call owns a CancellationTokenSource so its timeout is exact.
         _http = httpClient ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         _baseUrl = (string.IsNullOrWhiteSpace(_options.ServiceUrl) ? "http://127.0.0.1:8100" : _options.ServiceUrl)
             .Trim()
             .TrimEnd('/');
     }
-
-    // ---------------------------------------------------------------- scheduler hot path
 
     public double? TryPredictLatencyMs(WorkloadSpec spec, NodeCapacitySnapshot candidate)
     {
@@ -115,8 +108,6 @@ public sealed class MlInferenceClient : IMlLatencyPredictor
         }
     }
 
-    // ---------------------------------------------------------------- status / model info
-
     public async Task<MlopsStatusDto> GetStatusAsync(CancellationToken ct)
     {
         try
@@ -162,7 +153,6 @@ public sealed class MlInferenceClient : IMlLatencyPredictor
                 HttpMethod.Post, "/retrain", new { db_path = dbPath }, 15000, ct).ConfigureAwait(false);
 
             var root = doc.RootElement;
-            // Tolerate both a bare manifest and a { manifest: {...} } wrapper.
             if (Prop(root, "manifest") is { ValueKind: JsonValueKind.Object } wrapped)
                 root = wrapped;
             return MapModelInfo(root);
@@ -173,8 +163,6 @@ public sealed class MlInferenceClient : IMlLatencyPredictor
             return null;
         }
     }
-
-    // ---------------------------------------------------------------- advisor
 
     public async Task<AdvisorChatResponse?> TryAdviseAsync(
         string question,
@@ -229,8 +217,6 @@ public sealed class MlInferenceClient : IMlLatencyPredictor
         }
     }
 
-    // ---------------------------------------------------------------- transport
-
     private async Task<JsonDocument> SendJsonAsync(
         HttpMethod method, string path, object? body, int timeoutMs, CancellationToken ct)
     {
@@ -246,8 +232,6 @@ public sealed class MlInferenceClient : IMlLatencyPredictor
         var text = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
         return JsonDocument.Parse(text);
     }
-
-    // ---------------------------------------------------------------- mapping
 
     private static MlModelInfoDto OfflineModelInfo() =>
         new(false, null, null, 0, 0, 0, 0, null, null, false, null, [], [], OfflineMessage);

@@ -117,7 +117,6 @@ public static class WorkloadEndpoints
 
             var result = await orchestrator.DeployAsync(workloadId, strategy, ct);
             if (result is null) return Results.NotFound();
-            // The full placement trace is returned on failure too, so the UI can explain why.
             return Results.Json(result, statusCode: result.Succeeded ? 200 : 409);
         });
 

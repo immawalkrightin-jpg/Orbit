@@ -2,10 +2,6 @@ using System.Diagnostics;
 
 namespace Orbit.WorkerAgent.Telemetry;
 
-/// <summary>
-/// Models an isolated virtual server. Load comes only from workloads running on this node (via <paramref name="loadProvider"/>)
-/// plus a small deterministic per-node baseline; it never reads host OS metrics (Task Manager, /proc, ...).
-/// </summary>
 public sealed class VirtualResourceSampler(
     string nodeId,
     int totalCpuCores,
@@ -20,7 +16,6 @@ public sealed class VirtualResourceSampler(
         var cores = Math.Max(1, totalCpuCores);
         var ramMb = Math.Max(256L, totalRamMb);
 
-        // Three independent 0..1 fractions derived from the node's stable seed.
         var f1 = Fraction(_seed);
         var f2 = Fraction(Mix(_seed ^ 0x9E3779B9u));
         var f3 = Fraction(Mix(_seed ^ 0x85EBCA6Bu));
@@ -49,7 +44,6 @@ public sealed class VirtualResourceSampler(
         return new ResourceSnapshot(cores, ramMb, cpuPercent, usedRamMb, ramMb - usedRamMb);
     }
 
-    // FNV-1a over UTF-16 code units: stable across runs, processes and platforms (unlike string.GetHashCode).
     private static uint StableHash(string text)
     {
         var hash = 2166136261u;
@@ -60,7 +54,6 @@ public sealed class VirtualResourceSampler(
         return Mix(hash);
     }
 
-    // Finalizer-style avalanche so similar ids (worker-a / worker-b) get well-separated values.
     private static uint Mix(uint value)
     {
         value ^= value >> 16;

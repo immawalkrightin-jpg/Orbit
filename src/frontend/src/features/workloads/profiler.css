@@ -1,5 +1,3 @@
-/* Project profiler + live capability editor. Restrained engineering look: 4px corners, hairline borders, no glow. */
-
 .profiler-panel,
 .cap-editor {
   --pf-surface: var(--panel, #151a21);
@@ -33,7 +31,6 @@
   font-size: 0.9rem;
 }
 
-/* ---- source switcher ---- */
 .profiler-tabs {
   display: inline-flex;
   border: 1px solid var(--pf-border);
@@ -91,7 +88,6 @@
   font-size: 0.8rem;
 }
 
-/* ---- presets ---- */
 .profiler-preset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -124,7 +120,6 @@
   font-size: 0.78rem;
 }
 
-/* ---- result header + KPIs ---- */
 .profiler-result-head {
   display: flex;
   align-items: flex-start;
@@ -171,7 +166,6 @@
   color: var(--pf-muted);
 }
 
-/* ---- ranked factors ---- */
 .profiler-factors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 
 .profiler-factors > li {
@@ -230,7 +224,6 @@
 }
 .profiler-fix .gain { color: var(--pf-good); white-space: nowrap; }
 
-/* ---- escalation ---- */
 .profiler-escalation { display: flex; flex-direction: column; gap: 10px; }
 
 .profiler-sim-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -293,7 +286,6 @@
 .profiler-error { color: var(--pf-bad); margin: 0; font-size: 0.85rem; }
 .profiler-ok { color: var(--pf-good); margin: 0; font-size: 0.85rem; }
 
-/* ---- live capability editor (also used in the node inspector drawer) ---- */
 .cap-editor { display: flex; flex-direction: column; gap: 8px; }
 
 .cap-editor .cap-table { width: 100%; }
